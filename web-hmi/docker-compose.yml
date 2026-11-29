@@ -1,0 +1,10 @@
+services:
+  chem-hmi:
+    build: .
+    container_name: chem-hmi
+    restart: unless-stopped
+    ports:
+      - "8080:8080"
+    env_file: .env          # HMI_PASSWORD, PLC_TOKEN, SECRET_KEY
+    volumes:
+      - ./data:/data

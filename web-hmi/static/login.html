@@ -1,0 +1,14 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Chem Plant HMI</title><link rel="stylesheet" href="/static/style.css">
+<style>.login{max-width:360px;margin:12vh auto}.login input{width:100%;font:inherit;padding:8px;margin:8px 0 12px;border:0}
+.login button{width:100%;background:var(--green);color:var(--black);padding:8px}.err{color:var(--red);min-height:1.4em}</style></head>
+<body><header><span class="title">CHEMICAL PLANT  -  PROCESS PLC</span></header>
+<main><form class="login box" method="post" action="/login">
+<h2>OPERATOR LOGIN</h2>
+<label for="pw">Password</label><input id="pw" type="password" name="password" autofocus autocomplete="current-password">
+<div class="err" id="err"></div><button type="submit">LOG IN</button></form></main>
+<script>
+const q = new URLSearchParams(location.search);
+document.getElementById("err").textContent = q.has("bad") ? "Wrong password." : q.has("locked") ? "Too many attempts - wait 5 minutes." : "";
+</script></body></html>

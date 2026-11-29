@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Chem Plant HMI</title><link rel="stylesheet" href="/static/style.css"></head>
+<body class="plc-offline">
+<header>
+  <span id="conn" class="led offc">SERVER</span>
+  <span id="plcconn" class="led offc">PLC</span>
+  <span id="hb" class="led hb">DATA</span>
+  <span class="title">CHEMICAL PLANT  -  PROCESS PLC</span>
+  <button id="themeBtn" title="Switch theme" style="background:transparent;color:inherit">THEME</button>
+  <a href="/logout">LOG OUT</a>
+</header>
+<nav>
+  <button class="active" data-page="overview">OVERVIEW</button>
+  <button data-page="events">EVENTS</button>
+  <button data-page="diag">DIAGNOSTICS</button>
+</nav>
+<main>
+  <div class="offline-banner" id="offlineBanner">PLC OFFLINE — no data from the game. Server stopped, chunk unloaded or PLC computer off. Values below are the last known.</div>
+  <div class="remote-banner">REMOTE CONTROL DISABLED on the PLC (SETTINGS page in-game). View only.</div>
+
+  <section class="page active" id="page-overview">
+    <div class="status-row">
+      <span id="sys" class="badge idle">-----</span>
+      <span id="estop" class="led">E-STOP</span>
+      <span id="faulttxt" style="color:var(--red)"></span>
+      <span class="spacer"></span>
+      <button class="btn-reset" id="btnReset">RESET</button>
+      <button class="btn-alloff" id="btnAllOff">ALL OFF</button>
+    </div>
+    <div class="box"><h2>TANK LEVELS</h2><div class="tanks" id="tanks"></div></div>
+    <div class="box"><h2>MACHINES</h2>
+      <table class="machines"><thead><tr><th>MACHINE</th><th>STATE</th><th>MODE</th><th class="sp">START / STOP</th><th class="why">REASON</th></tr></thead>
+      <tbody id="machines"></tbody></table></div>
+  </section>
+
+  <section class="page" id="page-events">
+    <div class="grid2">
+      <div class="box"><h2>PLC EVENT LOG (newest first)</h2><pre class="log" id="log"></pre></div>
+      <div class="box"><h2>WEB COMMANDS (audit)</h2>
+        <table class="audit"><thead><tr><th>TIME</th><th>FROM</th><th>COMMAND</th><th>RESULT</th></tr></thead><tbody id="audit"></tbody></table></div>
+    </div>
+  </section>
+
+  <section class="page" id="page-diag">
+    <div class="box"><h2>PLC</h2><pre class="log" id="diagPlc"></pre></div>
+    <div class="box"><h2>TANK SIGNALS</h2><pre class="log" id="diagTanks"></pre></div>
+  </section>
+</main>
+<div id="toast"></div>
+<script src="/static/app.js"></script>
+</body></html>

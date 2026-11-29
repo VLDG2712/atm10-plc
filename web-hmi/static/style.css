@@ -1,0 +1,104 @@
+/* cc-mek-scada "smooth stone" / "deepslate" palettes */
+:root {
+  --red:#df4949; --orange:#ffb659; --yellow:#fffc79; --green:#4aee8a; --cyan:#34bac8; --blue:#0096ff;
+  --white:#f0f0f0; --lgray:#cacaca; --gray:#575757; --black:#191919;
+  --bg: var(--lgray); --box: var(--white); --text: var(--black); --label: var(--gray); --hdr: var(--gray); --hdr-text: var(--white);
+  --bar-empty: var(--gray); --bar-fill: var(--cyan);
+}
+:root[data-theme="deepslate"] {
+  --red:#eb6a6c; --orange:#f2b86c; --yellow:#d9cf81; --green:#70e19b; --cyan:#7ccdd0; --blue:#60bcff;
+  --white:#d9d9d9; --lgray:#949494; --gray:#575757; --black:#262626;
+  --bg: var(--black); --box: var(--gray); --text: var(--white); --label: var(--lgray);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="smooth_stone"]) {
+    --red:#eb6a6c; --orange:#f2b86c; --yellow:#d9cf81; --green:#70e19b; --cyan:#7ccdd0; --blue:#60bcff;
+    --white:#d9d9d9; --lgray:#949494; --gray:#575757; --black:#262626;
+    --bg: var(--black); --box: var(--gray); --text: var(--white); --label: var(--lgray);
+  }
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--bg); color: var(--text);
+  font-family: "JetBrains Mono", "DejaVu Sans Mono", ui-monospace, Menlo, Consolas, monospace; font-size: 15px; }
+button { font: inherit; cursor: pointer; border: 0; padding: 4px 12px; }
+button:disabled { cursor: not-allowed; opacity: .45; }
+
+header { display: flex; align-items: center; background: var(--hdr); color: var(--hdr-text); padding: 4px 12px; gap: 16px; }
+header .title { flex: 1; text-align: center; letter-spacing: .05em; }
+header a { color: var(--hdr-text); text-decoration: none; opacity: .8; }
+
+nav { display: flex; background: var(--box); }
+nav button { background: transparent; color: var(--text); padding: 4px 22px; }
+nav button.active { background: var(--orange); color: var(--black); }
+
+main { padding: 12px; max-width: 1400px; margin: 0 auto; }
+.page { display: none; }
+.page.active { display: block; }
+
+.status-row { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-bottom: 12px; }
+.badge { display: inline-block; padding: 3px 12px; min-width: 9ch; text-align: center; color: var(--black); }
+.ok { background: var(--green); } .bad { background: var(--red); color: var(--white); }
+.warn { background: var(--orange); } .idle { background: var(--gray); color: var(--white); }
+.off { background: transparent; color: var(--black); box-shadow: inset 0 0 0 2px var(--gray); } .nosig { background: var(--yellow); }
+.led::before { content: "\25A0  "; } .led.on::before { color: var(--green); } .led.offc::before { color: var(--red); }
+.led.dark::before { color: var(--gray); }
+/* E-stop active: fast red flash (4 Hz, like the in-game LED) */
+.led.alarm::before { color: var(--red); animation: blink .25s steps(1) infinite alternate; }
+.led.alarm { color: var(--red); font-weight: bold; }
+@keyframes blink { from { opacity: 1; } to { opacity: .15; } }
+/* heartbeat: dark, pulses green on every state message from the PLC */
+.led.hb::before { color: rgba(0,0,0,.45); transition: color .6s ease-out; }
+.led.hb.beat::before { color: var(--green); transition: none; }
+body.estop .badge.bad { animation: blink .5s steps(1) infinite alternate; }
+@media (prefers-reduced-motion: reduce) { .led.alarm::before, body.estop .badge.bad { animation: none; } }
+.spacer { flex: 1; }
+.btn-reset { background: var(--yellow); color: var(--black); }
+.btn-alloff { background: var(--red); color: var(--white); }
+
+.box { border: 4px solid var(--box); padding: 10px 12px; margin-bottom: 12px; }
+.box h2 { font-size: 15px; font-weight: normal; color: var(--label); margin: 0 0 8px; }
+
+.tanks { display: grid; grid-template-columns: repeat(auto-fit, minmax(92px, 1fr)); gap: 10px; }
+.tank { display: flex; flex-direction: column; align-items: center; gap: 3px; }
+.tank .tag { font-weight: bold; }
+.tank .name { color: var(--label); font-size: 12px; text-align: center; min-height: 2.4em; }
+.bar { width: 44px; height: 240px; background: var(--bar-empty); position: relative; }
+.bar .fill { position: absolute; left: 0; right: 0; bottom: 0; background: var(--bar-fill); transition: height .4s; }
+.bar .mark { position: absolute; left: -6px; right: -6px; height: 0; border-top: 2px dashed var(--text); opacity: .55; }
+.tank .pct { font-size: 17px; }
+.tank .amt { color: var(--label); font-size: 12px; }
+.tank .badge { min-width: 100%; }
+
+table.machines { width: 100%; border-collapse: collapse; }
+table.machines th { text-align: left; color: var(--label); font-weight: normal; padding: 4px 8px; }
+table.machines td { padding: 6px 8px; }
+.modes button { background: var(--box); color: var(--text); min-width: 7ch; }
+.modes button.sel-AUTO { background: var(--green); color: var(--black); }
+.modes button.sel-OFF  { background: var(--red); color: var(--white); }
+.modes button.sel-HAND { background: var(--yellow); color: var(--black); }
+
+.offline-banner { display: none; background: var(--red); color: var(--white); padding: 8px 12px; margin-bottom: 12px; }
+.remote-banner { display: none; background: var(--orange); color: var(--black); padding: 8px 12px; margin-bottom: 12px; }
+body.plc-offline .tanks, body.plc-offline table.machines { opacity: .45; }
+body.plc-offline .offline-banner { display: block; }
+body.remote-off .remote-banner { display: block; }
+
+pre.log { margin: 0; white-space: pre-wrap; max-height: 60vh; overflow: auto; font: inherit; }
+table.audit { width: 100%; border-collapse: collapse; font-size: 14px; }
+table.audit td, table.audit th { padding: 3px 8px; text-align: left; }
+table.audit th { color: var(--label); font-weight: normal; }
+
+#toast { position: fixed; right: 16px; bottom: 16px; padding: 10px 14px; display: none; max-width: 420px; color: var(--black); }
+#toast.show { display: block; }
+
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+@media (max-width: 900px) { .grid2 { grid-template-columns: 1fr; } .bar { height: 160px; } }
+@media (max-width: 600px) {
+  main { padding: 8px; }
+  header .title { display: none; }
+  table.machines .sp, table.machines th.sp { display: none; }
+  table.machines td, table.machines th { padding: 6px 4px; font-size: 13px; }
+  table.machines .badge { min-width: 0; padding: 3px 6px; }
+  .modes { white-space: nowrap; }
+  .modes button { min-width: 0; padding: 4px 5px; }
+}
