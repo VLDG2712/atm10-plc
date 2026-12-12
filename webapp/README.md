@@ -113,7 +113,7 @@ Back up `data/` (one SQLite file plus its WAL). On Windows/macOS use Docker Desk
 
 ### Prebuilt Docker image
 
-The repository's GitHub Action publishes `ghcr.io/vldg2712/atm10-plc-webapp` for amd64 and arm64
+The repository's CI publishes `ghcr.io/vldg2712/atm10-plc-webapp` for amd64 and arm64
 (`:latest` from main, `:X.Y.Z` from tags `webapp-vX.Y.Z`). No clone or build needed, only a folder:
 
 ```yaml
@@ -308,6 +308,11 @@ npm run typecheck
 python3 tools/ccsim/ccsim.py --url ws://127.0.0.1:8080/ws/plc --key atj_...
 ```
 
+`python3 tools/ccsim/e2e.py` runs the whole chain as a test: server, the three PLC programs, join,
+approval, commands, the reactor start, a remote reboot, history and audit. CI
+([`.github/workflows/ci.yml`](../.github/workflows/ci.yml)) runs it on every push, together with
+the Lua syntax check, the backend tests, the frontend build and a Docker smoke test.
+
 [`tools/ccsim/`](../tools/ccsim/README.md) runs the unmodified chem PLC, fusion PLC and celestial
 station code in a Lua 5.2 VM with an emulated CraftOS and a small plant model, connected to the
 webapp exactly like in the game.
@@ -334,7 +339,7 @@ without a server.
 | `PROTOCOL.md` | Messages between computers, server and browser |
 | `Dockerfile`, `docker-compose.yml`, `.env.example` | Docker deployment and all settings |
 | `deploy/install.sh`, `deploy/proxmox-lxc.sh` | systemd install for Debian/Ubuntu, and the Proxmox LXC creator |
-| `../.github/workflows/webapp.yml` | CI: tests, then the multi-arch image on ghcr.io |
+| `../.github/workflows/ci.yml` | CI: Lua check, tests, builds, end-to-end, then the multi-arch image on ghcr.io |
 
 ## Caveats
 

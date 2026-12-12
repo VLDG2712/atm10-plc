@@ -1,5 +1,7 @@
 # atm10-plc
 
+[![CI](https://github.com/VLDG2712/atm10-plc/actions/workflows/ci.yml/badge.svg)](https://github.com/VLDG2712/atm10-plc/actions/workflows/ci.yml)
+
 Industrial-style process control for a modded Minecraft base (All the Mods 10), built with
 **CC:Tweaked** computers and **Mekanism**. Tank level transmitters report to a chemical-plant PLC,
 which runs the producing machines, feeds a fusion-reactor PLC and shows everything on an HMI styled
