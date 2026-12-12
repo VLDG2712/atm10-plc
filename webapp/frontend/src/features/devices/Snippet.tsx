@@ -19,7 +19,7 @@ export function Snippet({ url, token, role }: { url: string; token: string; role
     url            = "${url}",
     token          = "${token}",
     remote_control = true,
-    period         = ${role === "celestial" ? 2 : 1},
+    period         = ${role === "celestial" || role === "item-farm" ? 2 : 1},
     retry_s        = 10,
     update_refs    = { "main" },
   },`;

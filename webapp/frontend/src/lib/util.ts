@@ -68,7 +68,7 @@ export function useMedia(query: string) {
 
 export function roleLabel(role: string): string {
   return (
-    { "chem-plc": "Chemical plant PLC", "fusion-plc": "Fusion reactor PLC", celestial: "Celestial station", custom: "Custom device" }[
+    { "chem-plc": "Chemical plant PLC", "fusion-plc": "Fusion reactor PLC", celestial: "Celestial station", "item-farm": "Item farm PLC", custom: "Custom device" }[
       role
     ] ?? role
   );

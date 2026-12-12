@@ -15,6 +15,44 @@ function engine.new(cfg)
     modes_dirty = false,
   }
   for i = 1, #cfg.producers do E.modes[i] = "AUTO" end
+  E.hold = {}            -- per producer: item tag -> true while waiting for that item's stock to pile up
+  for i = 1, #cfg.producers do E.hold[i] = {} end
+  E.farm, E.farm_ok = nil, false
+  E.uses_items = false
+  for _, p in ipairs(cfg.producers) do if p.items and next(p.items) then E.uses_items = true end end   -- item farm PLC's link data (set by plc.lua before each scan)
+
+  -- item interlock: producers with items = { S = 16 } (or { S = { min = 16, resume = 300 } }) stop when
+  -- the item farm reports less than `min` of that item, and wait until it is back at `resume`
+  -- (default: the farm's keep target). Without a reading: items_failsafe "run" ignores it, "stop" blocks.
+  local function item_spec(spec)
+    if type(spec) == "table" then return tonumber(spec.min) or 1, tonumber(spec.resume) end
+    return tonumber(spec) or 1, nil
+  end
+  local function item_why(i, p)
+    if not p.items then return nil end
+    local items = E.farm_ok and type(E.farm) == "table" and E.farm.me_ok and E.farm.items or nil
+    local why
+    for tag, spec in pairs(p.items) do
+      local min, resume = item_spec(spec)
+      local it = items and items[tag]
+      if type(it) ~= "table" or type(it.stock) ~= "number" then
+        E.hold[i][tag] = nil
+        if cfg.items_failsafe == "stop" then why = why or (tag .. ": no stock reading from the item farm") end
+      else
+        resume = resume or tonumber(it.target) or min
+        if resume < min then resume = min end
+        if it.stock < min then
+          if not E.hold[i][tag] then E.add_log(("%s: %s stock %d < %d, waiting for %d"):format(p.name, tag, it.stock, min, resume)) end
+          E.hold[i][tag] = resume
+        elseif E.hold[i][tag] and it.stock >= resume then
+          E.hold[i][tag] = nil
+          E.add_log(("%s: %s stock back at %d"):format(p.name, tag, it.stock))
+        end
+        if E.hold[i][tag] then why = why or ("waiting for %s: %d/%d"):format(it.name or tag, it.stock, resume) end
+      end
+    end
+    return why
+  end
 
   -- live settings (start from config.lua, can be changed on the SETTINGS page and saved)
   function E.default_settings()
@@ -119,6 +157,7 @@ function engine.new(cfg)
         why = why or E.signal_problem(tag)
         if why == nil and E.I.tank[tag].level <= min then why = ("%s below %d%%"):format(tag, min * 100) end
       end
+      why = why or item_why(i, p)
 
       local mode, run, state = E.modes[i], false, "STOP"
       if E.fault then why = E.fault_text end
@@ -225,9 +264,14 @@ function engine.new(cfg)
       local tags, needs = {}, {}
       for k, tag in ipairs(p.tags) do tags[k] = tag end
       for tag, min in pairs(p.needs) do needs[#needs + 1] = { tag = tag, min = min } end
+      local items = {}
+      for tag, spec in pairs(p.items or {}) do
+        local min, resume = item_spec(spec)
+        items[#items + 1] = { tag = tag, min = min, resume = resume, holding = E.hold[i][tag] ~= nil }
+      end
       machines[#machines + 1] = { name = p.name, mode = E.modes[i], state = E.state[i] or "STOP", why = E.why[i],
                                   out = E.out[i] == true, low = E.set.low[i], high = E.set.high[i], tags = tags,
-                                  needs = needs, out_ok = not (E.out_ok and E.out_ok[i] == false) }
+                                  needs = needs, items = items, out_ok = not (E.out_ok and E.out_ok[i] == false) }
       metrics["run." .. slug(p.name)] = E.out[i] and 1 or 0
     end
     for k = 1, math.min(30, #E.log) do log[k] = E.log[k] end
@@ -237,6 +281,11 @@ function engine.new(cfg)
       local f = E.fusion
       links = { FUSION = { ok = E.fusion_ok == true, lost = f ~= nil and not E.fusion_ok,
                            state = f and f.state, rate = f and f.rate, fault = f and f.fault } }
+      if E.uses_items then
+        local fm = E.farm
+        links.FARM = { ok = E.farm_ok == true and type(fm) == "table" and fm.me_ok == true,
+                       lost = fm ~= nil and not E.farm_ok, me_ok = type(fm) == "table" and fm.me_ok or nil }
+      end
     end
     return { type = "state", v = 1, tanks = tanks, machines = machines, log = log, links = links, metrics = metrics,
              plc = { fault = E.fault, fault_text = E.fault_text, estop_ok = E.estop_ok, remote = E.set.remote,

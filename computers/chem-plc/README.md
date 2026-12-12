@@ -49,6 +49,10 @@ Delete `/plc_settings.db` to fall back to the `config.lua` values.
 
 - **AUTO**: start when any of its tanks is below `low`, stop when all are above `high`
   (hysteresis), and only if every `needs` tank has signal and enough level.
+- **Item interlock** (optional, `items = { S = 16 }` on a producer): with the
+  [item farm PLC](../item-farm/README.md) on the link, the machine stops when that item's stock in
+  the ME system drops below 16 and waits until it is back at the farm's keep target. Applies in
+  HAND too. `items_failsafe` decides what happens without a reading.
 - **HAND**: run regardless of level (interlocks still apply), but stop at 98 % (`hh`) to prevent
   overflow.
 - **OFF**: never runs.

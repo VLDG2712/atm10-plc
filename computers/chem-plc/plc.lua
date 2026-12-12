@@ -158,6 +158,7 @@ while running do
         if cfg.estop_trip_on == false then estop_ok = sig else estop_ok = not sig end
       end
       local reset_in = cfg.reset_side ~= nil and redstone.getInput(cfg.reset_side)
+      if link and E.uses_items then E.farm, E.farm_ok = link.peer(cfg.link.farm or "FARM", os.clock()) end
       E.scan(os.clock(), estop_ok, reset_in)
       write_outputs()
       if link then

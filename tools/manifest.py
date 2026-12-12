@@ -49,6 +49,12 @@ ROLES: dict[str, tuple[str, list[tuple[str, str]], set[str]]] = {
          ("lib/weblink.lua", "weblink.lua"), ("lib/webcfg.lua", "webcfg.lua")],
         {"config.lua"},
     ),
+    "item-farm": (
+        "Item farm PLC: keeps items in stock via AE2 autocrafting (ME Bridge)",
+        [("computers/item-farm", ""), ("lib/plclink.lua", "plclink.lua"),
+         ("lib/weblink.lua", "weblink.lua"), ("lib/webcfg.lua", "webcfg.lua")],
+        {"config.lua"},
+    ),
 }
 
 SKIP_NAMES = {"README.md"}

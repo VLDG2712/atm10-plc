@@ -1,6 +1,6 @@
 # ccsim: the PLCs without Minecraft
 
-Runs the real `chem-plc`, `fusion-plc` and `celestial` programs, unmodified, outside the game and
+Runs the real `chem-plc`, `fusion-plc`, `celestial` and `item-farm` programs, unmodified, outside the game and
 connects them to the webapp exactly like in the world. It's the end-to-end test of the web link and a
 live plant to develop the webapp against.
 
@@ -32,7 +32,7 @@ own answers.
 |---|---|
 | `--url` | the webapp's device socket (`ws://…/ws/plc` or `wss://…`) |
 | `--key` | join key (`atj_…`) or a device token for every computer |
-| `--roles` | which computers to run, default `chem-plc,fusion-plc,celestial` |
+| `--roles` | which computers to run, default `chem-plc,fusion-plc,celestial,item-farm` |
 | `--state-dir` | where each computer keeps its files, like a world save (default `.ccsim/` in the repo) |
 | `--fresh` | wipe those files first (the computers ask to join again) |
 | `--seconds` | stop after this long |

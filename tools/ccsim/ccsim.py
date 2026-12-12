@@ -4,9 +4,9 @@
     pip install lupa websockets
     python3 tools/ccsim/ccsim.py --url ws://127.0.0.1:8080/ws/plc --key atj_...
 
-The chem PLC, fusion PLC and celestial station run unmodified (Lua 5.2, like CC:Tweaked's Cobalt VM)
+The chem PLC, fusion PLC, celestial station and item farm run unmodified (Lua 5.2, like CC:Tweaked's Cobalt VM)
 on top of ccenv.lua. Tanks, machines, the fusion reactor, power storage and game time are simulated
-in Python, tank transmitters too. The computers connect to the webapp exactly like in the game, so
+in Python, tank transmitters and an AE2 system behind an ME Bridge too. The computers connect to the webapp exactly like in the game, so
 this is both the end-to-end test of the web link and a plant to develop the webapp against.
 
 Each computer keeps its files in --state-dir (like a world save), so an adopted computer stays
@@ -517,6 +517,91 @@ class Speaker(Periph):
         return True
 
 
+class AE2:
+    """The ME system the item farm PLC sees: stock drains (the chem plant eats it), essence grows while the
+    item's harvester runs (or always, without a harvester), crafting jobs turn essence into items over time."""
+
+    def __init__(self, farm_cfg: dict, world: World, seed: int = 11):
+        rnd = random.Random(seed)
+        self.world = world
+        self.items: dict[str, dict] = {}
+        self.jobs: list[dict] = []
+        for it in farm_cfg["items"]:
+            farm = it.get("farm") or None
+            self.items[it["item"]] = {"tag": it["tag"], "stock": float(rnd.randint(20, int(it["target"]))),
+                                      "drain": rnd.uniform(0.6, 1.6), "grow": rnd.uniform(1.5, 3.0),
+                                      "relay": farm and farm.get("relay"), "essence": it.get("essence")}
+            if it.get("essence"):
+                self.items[it["essence"]] = {"tag": it["tag"] + "~", "stock": float(rnd.randint(200, 900)),
+                                             "drain": 0.0, "grow": 0.0}
+        self.t = time.time()
+
+    def step(self) -> None:
+        now = time.time()
+        dt = min(now - self.t, 1.0)
+        self.t = now
+        for name, x in list(self.items.items()):
+            if x.get("essence") is None and x["tag"].endswith("~"):
+                continue
+            x["stock"] = max(0.0, x["stock"] - x["drain"] * dt)
+            ess = self.items.get(x.get("essence") or "")
+            if ess is not None:
+                farming = self.world.relay_on(x["relay"] + "@farm") if x.get("relay") else True
+                if farming:
+                    ess["stock"] += x["grow"] * dt
+        for j in self.jobs:
+            j["left"] -= dt
+        for j in [j for j in self.jobs if j["left"] <= 0]:
+            self.jobs.remove(j)
+            self.items[j["item"]]["stock"] += j["count"]
+
+    def crafting(self, item: str) -> bool:
+        return any(j["item"] == item for j in self.jobs)
+
+    def craft(self, item: str, count: int) -> tuple[bool, str]:
+        x = self.items.get(item)
+        if x is None or not x.get("essence"):
+            return False, "NOT_CRAFTABLE"
+        ess = self.items[x["essence"]]
+        if ess["stock"] < count:
+            return False, "MISSING_ITEMS"
+        ess["stock"] -= count
+        self.jobs.append({"item": item, "count": count, "left": 2.0 + count / 32.0})
+        return True, "CRAFTING_STARTED"
+
+
+class MEBridge(Periph):
+    type = "me_bridge"
+
+    def __init__(self, ae: AE2):
+        self.ae = ae
+
+    def lu_isOnline(self, comp):
+        return True
+
+    def lu_getItem(self, comp, f, *_):
+        x = self.ae.items.get((f or {}).get("name"))
+        if x is None:
+            return None, "NOT_FOUND"
+        n = int(x["stock"])
+        return {"name": f["name"], "count": n, "displayName": f["name"], "isCraftable": bool(x.get("essence"))}
+
+    def lu_isItemCrafting(self, comp, f, *_):
+        return self.ae.crafting((f or {}).get("name"))
+
+    def lu_isItemCraftable(self, comp, f, *_):
+        x = self.ae.items.get((f or {}).get("name"))
+        return bool(x and x.get("essence"))
+
+    def lu_craftItem(self, comp, f, *_):
+        f = f or {}
+        return self.ae.craft(f.get("name"), int(f.get("count") or 1))
+
+    def lu_listItems(self, comp):
+        return [{"name": k, "count": int(x["stock"]), "displayName": k, "isCraftable": bool(x.get("essence"))}
+                for k, x in self.ae.items.items()]
+
+
 # ====================================================================== the simulation
 class Sim:
     def __init__(self, args):
@@ -529,6 +614,9 @@ class Sim:
         self.manifest = load_manifest_tool()
         chem_cfg = self.read_lua_table(ROOT / "computers" / "chem-plc" / "config.lua")
         self.world = World(chem_cfg, day_minutes=args.day_minutes)
+        farm_cfg = self.read_lua_table(ROOT / "computers" / "item-farm" / "config.lua")
+        self.farm_cfg = farm_cfg
+        self.ae = AE2(farm_cfg, self.world)
         self.computers: list[Computer] = []
         self.tx_seq = 0
         self.last_tx = 0.0
@@ -594,6 +682,13 @@ class Sim:
                 "redstone_relay_7": Relay(w, "redstone_relay_7@fusion"), "speaker_0": Speaker()}, "fusion")
         if "celestial" in roles:
             self.add("celestial", 17, "CELESTIAL", {"top": EnderModem()}, "celestial")
+        if "item-farm" in roles:
+            periph: dict[str, Periph] = {"top": EnderModem(), "me_bridge_0": MEBridge(self.ae)}
+            for it in self.farm_cfg["items"]:
+                r = (it.get("farm") or {}).get("relay")
+                if r:
+                    periph[r] = Relay(w, f"{r}@farm")
+            self.add("item-farm", 19, "ITEM_FARM", periph, "farm")
 
     def on_redstone(self, comp: Computer) -> None:
         if comp.role == "celestial":
@@ -627,6 +722,7 @@ class Sim:
         while self.running and (end is None or time.time() < end):
             now = time.time()
             self.world.step()
+            self.ae.step()
             if now - self.last_tx >= 1.0:
                 self.last_tx = now
                 self.tank_transmitters()
@@ -646,7 +742,7 @@ def main() -> None:
     ap.add_argument("--url", default="ws://127.0.0.1:8080/ws/plc", help="webapp device socket")
     ap.add_argument("--key", default="", help="join key (atj_...) or device token for every computer")
     ap.add_argument("--token", default="", help="alias for --key")
-    ap.add_argument("--roles", default="chem-plc,fusion-plc,celestial")
+    ap.add_argument("--roles", default="chem-plc,fusion-plc,celestial,item-farm")
     ap.add_argument("--state-dir", default=str(ROOT / ".ccsim"))
     ap.add_argument("--fresh", action="store_true", help="wipe the computers' files first")
     ap.add_argument("--seconds", type=float, default=None, help="stop after this long")

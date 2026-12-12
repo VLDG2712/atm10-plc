@@ -31,7 +31,13 @@ return {
     period    = 1,                    -- seconds between status messages
     timeout   = 5,                    -- peer silent this long = LINK LOST
     fuel_tags = { "D2", "T2" },       -- producers filling these tanks are reported to the fusion PLC
+    farm      = "FARM",               -- item farm PLC on the link (computers/item-farm), for `items` below
   },
+
+  -- item interlock (needs the link and the item farm PLC): a producer with items = { S = 16 } stops when
+  -- the farm has fewer than 16 of item S and waits until the stock is back at the farm's keep target.
+  -- { S = { min = 16, resume = 300 } } sets the resume level yourself. Tags = item tags in the farm's config.
+  items_failsafe = "run",   -- no reading from the farm (link lost, ME offline): "run" = ignore, "stop" = block
 
   -- tanks in display order (tag must match CFG.tag in that tank transmitter)
   tanks = {
@@ -50,6 +56,7 @@ return {
   -- machines: one redstone line each (machine redstone mode: "active with signal")
   --   tags  : tank(s) it fills. AUTO starts when ANY is below low, stops when ALL are above high
   --   needs : input tanks that must have signal and be above the given level
+  --   items : solid inputs from the item farm, see items_failsafe above (optional)
   --   out   : { relay = "redstone_relay_N", side = "all" }  one relay next to each machine (via wired modem)
   --           several machines on one line: relay = { "redstone_relay_1", "redstone_relay_6", "redstone_relay_7" }
   --           side = "all" powers every side of the relay; or one of top/bottom/left/right/front/back
@@ -63,11 +70,11 @@ return {
       out = { relay = "redstone_relay_1", side = "all" } },
     { name = "Infuser HCl",     tags = { "HCL" },      low = 0.30, high = 0.90, needs = { H2 = 0.05, CL2 = 0.05 },
       out = { relay = "redstone_relay_2", side = "all" } },
-    { name = "Sulfuric line",   tags = { "H2SO4" },    low = 0.30, high = 0.90, needs = { O2 = 0.05 },
+    { name = "Sulfuric line",   tags = { "H2SO4" },    low = 0.30, high = 0.90, needs = { O2 = 0.05 }, items = { S = 16 },
       out = { relay = "redstone_relay_3", side = "all" } },
-    { name = "Dissolution HF",  tags = { "HF" },       low = 0.30, high = 0.90, needs = { H2SO4 = 0.20 },
+    { name = "Dissolution HF",  tags = { "HF" },       low = 0.30, high = 0.90, needs = { H2SO4 = 0.20 }, items = { F = 16 },
       out = { relay = "redstone_relay_4", side = "all" } },
-    { name = "Infuser UF6",     tags = { "UF6" },      low = 0.30, high = 0.90, needs = { HF = 0.05 },
+    { name = "Infuser UF6",     tags = { "UF6" },      low = 0.30, high = 0.90, needs = { HF = 0.05 }, items = { U = 8 },
       out = { relay = "redstone_relay_5", side = "all" } },
     -- fusion fuel (the fusion PLC reads D2/T2 directly and sees these lines over the link)
     { name = "Sep. heavy water", tags = { "D2" }, low = 0.30, high = 0.90, needs = {},

@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """End-to-end test: the real webapp server and the real PLC programs (in ccsim), no Minecraft.
 
-Starts the backend on a free port with a throwaway database, runs chem-plc, fusion-plc and
-celestial in the simulator with the join key, approves them, sends commands and checks the
+Starts the backend on a free port with a throwaway database, runs chem-plc, fusion-plc,
+celestial and item-farm in the simulator with the join key, approves them, sends commands and checks the
 PLCs' answers, the reactor start sequence, a remote reboot, history and the audit trail.
 Exits non-zero on the first failure. Used by CI; run it locally with:
 
@@ -76,16 +76,16 @@ def main() -> int:
              "--state-dir", str(tmp / "ccsim"), "--fresh", "--seconds", "600", "--quiet"],
             cwd=ROOT, stdout=logs["ccsim"], stderr=subprocess.STDOUT))
 
-        pending = wait_for("3 computers asking to join",
-                           lambda: (p := [d for d in c.get("/api/devices").json() if d["status"] == "pending"]) and len(p) >= 3 and p)
-        assert {d["role"] for d in pending} == {"chem-plc", "fusion-plc", "celestial"}, [d["role"] for d in pending]
+        pending = wait_for("4 computers asking to join",
+                           lambda: (p := [d for d in c.get("/api/devices").json() if d["status"] == "pending"]) and len(p) >= 4 and p)
+        assert {d["role"] for d in pending} == {"chem-plc", "fusion-plc", "celestial", "item-farm"}, [d["role"] for d in pending]
         for d in pending:
             c.post(f"/api/devices/{d['id']}/adopt", json={}).raise_for_status()
-        devs = wait_for("3 approved computers online", lambda: (
+        devs = wait_for("4 approved computers online", lambda: (
             d := {x["role"]: x for x in c.get("/api/devices").json() if x["status"] == "adopted" and x["online"] and x["state"]}
-        ) and len(d) == 3 and d)
+        ) and len(d) == 4 and d)
         ok("join, approve, data flowing")
-        chem, fus, cel = devs["chem-plc"], devs["fusion-plc"], devs["celestial"]
+        chem, fus, cel, farm = devs["chem-plc"], devs["fusion-plc"], devs["celestial"], devs["item-farm"]
 
         def cmd(dev, name, expect_ok=True, **args):
             r = c.post(f"/api/devices/{dev['id']}/command", json={"cmd": name, "args": args or None}).json()
@@ -114,6 +114,26 @@ def main() -> int:
             return st.get("state") == "RUNNING" and st.get("rate", 0) >= 10
         wait_for("the reactor to run", running, timeout=90)
         ok("reactor start sequence: " + " > ".join(s for s in seen if s))
+
+        cmd(farm, "set_stock", item=1, target=600, low=500, batch=50)
+        msg = cmd(farm, "set_stock", expect_ok=False, item=1, target=100, low=200, batch=10)["msg"]
+        cmd(farm, "set_mode", item=2, mode="OFF")
+        cmd(farm, "craft", item=3, count=5)
+
+        def farm_ok():
+            st = c.get(f"/api/devices/{farm['id']}").json()["state"] or {}
+            items = st.get("items") or []
+            return (st.get("me") or {}).get("ok") and len(items) == 3 and items[0]["target"] == 600 \
+                and items[1]["state"] == "OFF" and (st.get("plc") or {}).get("requests", 0) >= 1 and items
+        items = wait_for("the item farm to apply settings and craft", farm_ok, timeout=30)
+
+        def chem_sees_farm():
+            st = c.get(f"/api/devices/{chem['id']}").json()["state"] or {}
+            ms = {m["name"]: m for m in st.get("machines") or []}
+            return ((st.get("links") or {}).get("FARM") or {}).get("ok") and ms.get("Sulfuric line", {}).get("items")
+        wait_for("the chem PLC to get item stock over the PLC link", chem_sees_farm, timeout=30)
+        ok("item farm: stock levels, mode, AE2 crafting, stock on the PLC link (" + ", ".join(f"{i['name']} {i['stock']}" for i in items)
+           + f"; refused bad levels: {msg!r})")
 
         cmd(cel, "sys.reboot")
         wait_for("the celestial station to go offline", lambda: not c.get(f"/api/devices/{cel['id']}").json()["online"], timeout=20, every=0.2)

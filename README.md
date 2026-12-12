@@ -28,6 +28,7 @@ with notifications, history, users and roles, and new computers join with a key 
 | [`computers/fusion-plc/`](computers/fusion-plc/) | Fusion reactor PLC: laser ignition sequence, injection rate control, fuel protection |
 | [`computers/tank-tx/`](computers/tank-tx/) | Level transmitter for one Dynamic Tank (one computer per tank) |
 | [`computers/celestial/`](computers/celestial/) | Night-skip station: pulses a Draconic Celestial Manipulator on request |
+| [`computers/item-farm/`](computers/item-farm/) | Item farm PLC: keeps sulfur, fluorite and uranium in stock via AE2 autocrafting from Mystical Agriculture essence (ME Bridge) |
 | [`lib/`](lib/) | Shared code: `plclink.lua` (PLC-to-PLC link), `weblink.lua`/`webcfg.lua` (web link) and the vendored cc-mek-scada UI framework |
 | [`webapp/`](webapp/) | Web control room (FastAPI + React): every PLC connects out to it. Installs as a Proxmox LXC, with Docker or as a systemd service, see [install](webapp/README.md#1-install) |
 | [`web-hmi/`](web-hmi/) | The first, simpler browser HMI for the chem PLC (superseded by `webapp/`, still works) |
@@ -39,7 +40,7 @@ with notifications, history, users and roles, and new computers join with a key 
 
 ## Installing on a computer
 
-Each in-game computer runs one **role**: `chem-plc`, `fusion-plc`, `tank-tx` or `celestial`.
+Each in-game computer runs one **role**: `chem-plc`, `fusion-plc`, `tank-tx`, `celestial` or `item-farm`.
 
 ### Option A: in-game installer (needs the HTTP API, on by default)
 

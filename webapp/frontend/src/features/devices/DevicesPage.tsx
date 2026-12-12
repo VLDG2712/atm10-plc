@@ -181,6 +181,7 @@ const ROLES = [
   { value: "chem-plc", label: "Chemical plant PLC" },
   { value: "fusion-plc", label: "Fusion reactor PLC" },
   { value: "celestial", label: "Celestial station" },
+  { value: "item-farm", label: "Item farm PLC" },
   { value: "custom", label: "Something else" },
 ];
 

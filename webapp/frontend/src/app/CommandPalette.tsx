@@ -3,7 +3,7 @@ import { useShallow } from "zustand/react/shallow";
 import { Dialog as D } from "radix-ui";
 import { AnimatePresence, motion } from "motion/react";
 import {
-  Atom, BellOff, ChartSpline, Cpu, DoorOpen, Factory, FlaskConical, LogOut, Moon, Plus, Radar, ScrollText, Settings2, Siren, Sun, Users,
+  Atom, BellOff, ChartSpline, Cpu, DoorOpen, Factory, FlaskConical, LogOut, Moon, Plus, Radar, ScrollText, Settings2, Siren, Sprout, Sun, Users,
 } from "lucide-react";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { useNavigate } from "react-router";
@@ -41,7 +41,7 @@ function Item({ icon, children, onSelect, hint, value }: { icon: ReactNode; chil
   );
 }
 
-const ROLE_ICON: Record<string, ReactNode> = { "chem-plc": <FlaskConical />, "fusion-plc": <Atom />, celestial: <Sun /> };
+const ROLE_ICON: Record<string, ReactNode> = { "chem-plc": <FlaskConical />, "fusion-plc": <Atom />, celestial: <Sun />, "item-farm": <Sprout /> };
 
 export function CommandPalette({ state }: { state: ReturnType<typeof usePalette> }) {
   const nav = useNavigate();

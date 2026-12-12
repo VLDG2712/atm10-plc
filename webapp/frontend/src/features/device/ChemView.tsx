@@ -34,6 +34,7 @@ export function ChemView({ dev }: { dev: Device }) {
         {plc.fault ? <Pill tone="crit" blink>Fault: {plc.fault_text || "latched"}</Pill> : <Pill tone="ok">System OK</Pill>}
         <Pill tone={plc.estop_ok === false ? "crit" : "idle"}>{plc.estop_ok === false ? "E-stop pressed" : "E-stop released"}</Pill>
         {s.links?.FUSION && <Pill tone={s.links.FUSION.ok ? "idle" : "warn"}>{s.links.FUSION.ok ? "Fusion link OK" : "Fusion link lost"}</Pill>}
+        {s.links?.FARM && <Pill tone={s.links.FARM.ok ? "idle" : "warn"}>{s.links.FARM.ok ? "Item stock OK" : s.links.FARM.me_ok === false ? "Item farm: ME offline" : "No item stock"}</Pill>}
         <div className="flex-1" />
         <Tip content={why("reset") ?? (!plc.fault ? "No fault to reset" : plc.estop_ok === false ? "Release the E-stop first" : undefined)}>
           <span>

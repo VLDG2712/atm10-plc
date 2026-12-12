@@ -1,6 +1,6 @@
 import { motion } from "motion/react";
 import { useShallow } from "zustand/react/shallow";
-import { Atom, Cpu, Droplet, Factory, Flame, FlaskConical, Gauge as GaugeIcon, Moon, Sun, Zap } from "lucide-react";
+import { Atom, Cpu, Droplet, Factory, Flame, FlaskConical, Gauge as GaugeIcon, Moon, Sprout, Sun, Zap } from "lucide-react";
 import type { ReactNode } from "react";
 import { Link } from "react-router";
 import { chemColor } from "../../lib/chem";
@@ -12,11 +12,11 @@ import { Bar } from "../../ui/Instruments";
 
 export const ICONS: Record<string, ReactNode> = {
   flask: <FlaskConical />, atom: <Atom />, sun: <Sun />, cpu: <Cpu />, gauge: <GaugeIcon />, factory: <Factory />,
-  zap: <Zap />, flame: <Flame />, droplet: <Droplet />,
+  zap: <Zap />, flame: <Flame />, droplet: <Droplet />, sprout: <Sprout />,
 };
 
 export function deviceIcon(d: Device): ReactNode {
-  const key = d.icon || d.schema?.icon || { "chem-plc": "flask", "fusion-plc": "atom", celestial: "sun" }[d.role] || "cpu";
+  const key = d.icon || d.schema?.icon || { "chem-plc": "flask", "fusion-plc": "atom", celestial: "sun", "item-farm": "sprout" }[d.role] || "cpu";
   return ICONS[key] ?? <Cpu />;
 }
 
@@ -41,6 +41,15 @@ export function headline(d: Device): { text: string; tone: "ok" | "warn" | "crit
   }
   if (view === "celestial") {
     return { text: `${s.night ? "Night" : "Day"}, ${gameClock(s.time)}`, tone: s.link_lost ? "warn" : "ok" };
+  }
+  if (view === "item-farm") {
+    if (!s.me?.ok) return { text: `ME offline${s.me?.why ? `: ${s.me.why}` : ""}`, tone: "crit" };
+    const its = list<any>(s.items);
+    const short = its.filter((i) => typeof i.stock === "number" && typeof i.low === "number" && i.stock < i.low).length;
+    const blocked = its.filter((i) => i.state === "BLOCKED").length;
+    const crafting = its.filter((i) => i.state === "CRAFTING" || i.state === "WAIT").length;
+    if (blocked) return { text: `${blocked} of ${its.length} items blocked`, tone: "warn" };
+    return { text: crafting ? `Crafting ${crafting} of ${its.length} items` : short ? `${short} items low` : `${its.length} items in stock`, tone: "ok" };
   }
   const w = (d.schema?.widgets ?? []).find((w) => w.w === "stat" || w.w === "status");
   if (w?.w === "stat") return { text: `${w.label}: ${metricText(getPath(s, w.path), w as any)}`, tone: "ok" };
@@ -75,6 +84,19 @@ function Mini({ d }: { d: Device }) {
         <span className="shrink-0">Power</span>
         <Bar value={s.storage} height={7} className="flex-1" />
         <span className="readout shrink-0 text-[13px] text-ink">{s.reactor?.ignited ? power(s.reactor?.prod) : pct(s.storage)}</span>
+      </div>
+    );
+  }
+  if (view === "item-farm") {
+    const its = list<any>(s.items).slice(0, 4);
+    return (
+      <div className="flex h-6 items-center gap-2">
+        {its.map((i) => (
+          <div key={i.tag} className="flex flex-1 items-center gap-1.5 text-[12px] text-ink-2" title={`${i.name}: ${i.stock ?? "–"} / ${i.target ?? "–"}`}>
+            <span className="shrink-0 font-semibold">{i.tag}</span>
+            <Bar value={i.stock} max={Math.max(i.target ?? 1, 1)} height={7} className="flex-1" />
+          </div>
+        ))}
       </div>
     );
   }

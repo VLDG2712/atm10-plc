@@ -21,6 +21,7 @@ import { DeviceLog } from "./DeviceLog";
 import { DeviceSettings } from "./DeviceSettings";
 import { FusionView } from "./FusionView";
 import { GenericView } from "./GenericView";
+import { ItemFarmView } from "./ItemFarmView";
 
 type Tab = "overview" | "trends" | "events" | "settings";
 
@@ -118,7 +119,7 @@ export function DevicePage() {
                 <Empty icon={<Cpu className="size-5" />} title="No data from this computer yet">
                   {d.connected ? "It's connected; the first update is on its way." : "It shows up here once it connects. Check the web link on the computer (webcfg)."}
                 </Empty>
-              ) : view === "chem-plc" ? <ChemView dev={d} /> : view === "fusion-plc" ? <FusionView dev={d} /> : view === "celestial" ? <CelestialView dev={d} /> : <GenericView dev={d} />)}
+              ) : view === "chem-plc" ? <ChemView dev={d} /> : view === "fusion-plc" ? <FusionView dev={d} /> : view === "celestial" ? <CelestialView dev={d} /> : view === "item-farm" ? <ItemFarmView dev={d} /> : <GenericView dev={d} />)}
             {tab === "trends" && <Suspense fallback={<Skeleton className="h-96" />}><DeviceTrends dev={d} /></Suspense>}
             {tab === "events" && <DeviceLog dev={d} tall />}
             {tab === "settings" && <DeviceSettings dev={d} />}

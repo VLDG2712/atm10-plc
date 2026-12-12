@@ -35,6 +35,8 @@ return function(cfg)
   if cfg.link and cfg.link.enabled then
     alarms[#alarms + 1] = { id = "link", path = "links.FUSION.lost", op = "truthy", delay = 5, sev = "warning",
                             text = "Link to the fusion PLC lost" }
+    alarms[#alarms + 1] = { id = "farm_link", path = "links.FARM.ok", op = "eq", value = false, delay = 15,
+                            sev = "warning", text = "No item stock from the item farm (link or ME system down)" }
   end
 
   return {

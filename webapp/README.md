@@ -33,7 +33,7 @@ The old [`web-hmi/`](../web-hmi/README.md) still works; this replaces it (see
   alarms and the latest PLC events.
 - **Devices**: approve or reject computers that ask to join, add one by hand (you get a token and a
   ready config snippet), rename, change the token, reboot, update its software, remove.
-- **Device pages**: made for the chem PLC, the fusion PLC and the celestial station; generated from
+- **Device pages**: made for the chem PLC, the fusion PLC, the celestial station and the item farm; generated from
   the device's own description for anything else. Each has trends, its event log and settings.
 - **Alarms**: ISA-18.2 style (delay, hysteresis, acknowledge, shelve, cleared-but-unacknowledged).
   Rules come from the PLCs; admins can change a rule's severity, switch it off, or add their own
@@ -317,8 +317,8 @@ approval, commands, the reactor start, a remote reboot, history and audit. CI
 ([`.github/workflows/ci.yml`](../.github/workflows/ci.yml)) runs it on every push, together with
 the Lua syntax check, the backend tests, the frontend build and a Docker smoke test.
 
-[`tools/ccsim/`](../tools/ccsim/README.md) runs the unmodified chem PLC, fusion PLC and celestial
-station code in a Lua 5.2 VM with an emulated CraftOS and a small plant model, connected to the
+[`tools/ccsim/`](../tools/ccsim/README.md) runs the unmodified chem PLC, fusion PLC, celestial station and item farm
+code in a Lua 5.2 VM with an emulated CraftOS and a small plant model, connected to the
 webapp exactly like in the game.
 
 `npm run build:demo` builds `frontend/dist-demo/index.html`: one self-contained file with the

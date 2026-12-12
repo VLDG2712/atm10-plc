@@ -38,7 +38,8 @@ MAX_RATE = 20                       # messages per second, averaged over 5 s
 HELLO_TIMEOUT = 10
 CMD_TIMEOUT = 10
 _IID = re.compile(r"^[0-9a-f]{16,64}$")
-ROLE_NAMES = {"chem-plc": "Chemical plant", "fusion-plc": "Fusion reactor", "celestial": "Celestial station"}
+ROLE_NAMES = {"chem-plc": "Chemical plant", "fusion-plc": "Fusion reactor", "celestial": "Celestial station",
+              "item-farm": "Item farm"}
 
 
 class Gone(Exception):

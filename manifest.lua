@@ -147,5 +147,19 @@ return {
         { src = "lib/weblink.lua", dst = "weblink.lua" },
       },
     },
+    ["item-farm"] = {
+      desc = "Item farm PLC: keeps items in stock via AE2 autocrafting (ME Bridge)",
+      files = {
+        { src = "computers/item-farm/config.lua", dst = "config.lua", config = true },
+        { src = "computers/item-farm/farm.lua", dst = "farm.lua" },
+        { src = "computers/item-farm/iengine.lua", dst = "iengine.lua" },
+        { src = "computers/item-farm/mefind.lua", dst = "mefind.lua" },
+        { src = "lib/plclink.lua", dst = "plclink.lua" },
+        { src = "computers/item-farm/startup.lua", dst = "startup.lua" },
+        { src = "lib/webcfg.lua", dst = "webcfg.lua" },
+        { src = "lib/weblink.lua", dst = "weblink.lua" },
+        { src = "computers/item-farm/webschema.lua", dst = "webschema.lua" },
+      },
+    },
   },
 }
