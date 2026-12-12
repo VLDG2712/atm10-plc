@@ -24,8 +24,10 @@ The only file to edit:
   START/STOP levels. Set each Mekanism machine's Redstone Control to **High**.
 - `estop_side`, `estop_trip_on`, `reset_side`
 - `theme`: `smooth_stone` or `deepslate` (use the same as your cc-mek-scada coordinator)
-- `web`: link to the optional [web HMI](../../web-hmi/README.md) (off by default; set `url` and
-  `token`)
+- `web`: link to the optional [webapp](../../webapp/README.md) (off by default). Easiest: run
+  `webcfg <url> <join key>` on the computer and approve it in the webapp. `update_refs` lists the
+  branches/tags the webapp may install from. The classic [web HMI](../../web-hmi/README.md) still
+  works with its `PLC_TOKEN`.
 - `link`: PLC-to-PLC link to the [fusion PLC](../fusion-plc/README.md)
 
 ## HMI pages
@@ -36,7 +38,9 @@ The only file to edit:
   machine: mode, request, output, output device (MISSING if the relay isn't found), reason. Also
   scan time, message counters, unknown tags, web link status and an event log.
 - **SETTINGS**: START/STOP % per machine, HAND overflow limit, signal timeout, theme, web remote
-  CONTROL / VIEW ONLY. APPLY + SAVE / UNDO CHANGES / CONFIG DEFAULTS.
+  CONTROL / VIEW ONLY. APPLY + SAVE / UNDO CHANGES / CONFIG DEFAULTS. Changes made from the webapp
+  show up here right away (unapplied edits on this page are replaced by them).
+- **W key** on the computer toggles web remote CONTROL / VIEW ONLY too.
 
 Modes are saved to `/plc_modes.db` and settings to `/plc_settings.db`, so both survive restarts.
 Delete `/plc_settings.db` to fall back to the `config.lua` values.
@@ -61,9 +65,9 @@ Delete `/plc_settings.db` to fall back to the `config.lua` values.
 | `plc.lua` | Main loop: scan cycle, modem/redstone events, outputs |
 | `engine.lua` | Control logic: modes, interlocks, signal supervision, saved settings |
 | `hmi.lua` | Monitor HMI (cc-mek-scada graphics framework) |
-| `weblink.lua` | Outbound websocket to the web HMI |
+| `webschema.lua` | What the PLC tells the webapp about itself: values, commands, alarm rules, widgets |
 | `config.lua` | Your settings |
 | `startup.lua` | Runs `plc` on boot |
 
-It also uses `plclink.lua` and the cc-mek-scada framework from [`lib/`](../../lib/), which the
-installer puts in the computer's root.
+It also uses `plclink.lua`, `weblink.lua`, `webcfg.lua` and the cc-mek-scada framework from
+[`lib/`](../../lib/), which the installer puts in the computer's root.

@@ -1,0 +1,4 @@
+-r requirements.txt
+pytest==9.2.0
+lupa==2.8
+websockets==17.4

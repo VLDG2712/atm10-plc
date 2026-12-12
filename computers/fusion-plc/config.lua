@@ -9,6 +9,17 @@ return {
   estop_side    = "right",      -- E-stop lever on this side of the computer; nil = none
   estop_trip_on = true,        -- true: redstone ON = E-STOP
 
+  -- web link to the webapp (webapp/README.md). Or run: webcfg <url> <join-key>
+  web = {
+    enabled        = false,
+    url            = "wss://hmi.example.com/ws/plc",
+    token          = "CHANGE_ME",    -- the webapp's join key (atj_...) or a device token (atd_...)
+    remote_control = true,           -- false = the web can only watch (toggle with the W key on this computer)
+    period         = 1,
+    retry_s        = 10,
+    update_refs    = { "main" },     -- branches/tags the webapp may install from (remote update)
+  },
+
   monitor = nil,               -- nil = first monitor found
   theme   = "deepslate",    -- or "deepslate"
 

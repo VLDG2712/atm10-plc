@@ -3,8 +3,9 @@
 Industrial-style process control for a modded Minecraft base (All the Mods 10), built with
 **CC:Tweaked** computers and **Mekanism**. Tank level transmitters report to a chemical-plant PLC,
 which runs the producing machines, feeds a fusion-reactor PLC and shows everything on an HMI styled
-like [cc-mek-scada](https://github.com/MikaylaFischler/cc-mek-scada). An optional web HMI lets you
-watch and control the plant from a browser when you're not in the game.
+like [cc-mek-scada](https://github.com/MikaylaFischler/cc-mek-scada). The optional
+[webapp](webapp/README.md) is a control room for the browser and phone: live piping diagram, alarms
+with notifications, history, users and roles, and new computers join with a key and your approval.
 
 ```
 [Dynamic Tank]─valve─wired modem─[tank-tx] ))) ender modem, ch 4200 )))─────────┬────────────────┐
@@ -13,8 +14,8 @@ watch and control the plant from a browser when you're not in the game.
                          1 Redstone Relay per machine ◄── wired modem ──┤     │                        │
                          monitor = HMI, E-stop lever, reset button ─────┘     │                   ch 4201
                                                                               │                        ▼
-                                               outbound websocket (optional)  ▼                  [celestial] ──► Celestial Manipulator
-                                                                          [web-hmi] ◄── browser / phone
+                                       outbound websockets (optional)         ▼                  [celestial] ──► Celestial Manipulator
+                                       from every PLC                     [webapp] ◄── browser / phone
 ```
 
 ## Repository layout
@@ -25,10 +26,12 @@ watch and control the plant from a browser when you're not in the game.
 | [`computers/fusion-plc/`](computers/fusion-plc/) | Fusion reactor PLC: laser ignition sequence, injection rate control, fuel protection |
 | [`computers/tank-tx/`](computers/tank-tx/) | Level transmitter for one Dynamic Tank (one computer per tank) |
 | [`computers/celestial/`](computers/celestial/) | Night-skip station: pulses a Draconic Celestial Manipulator on request |
-| [`lib/`](lib/) | Shared code: `plclink.lua` (PLC-to-PLC link) and the vendored cc-mek-scada UI framework |
-| [`web-hmi/`](web-hmi/) | Optional browser HMI: FastAPI server in Docker, the PLC connects out to it |
+| [`lib/`](lib/) | Shared code: `plclink.lua` (PLC-to-PLC link), `weblink.lua`/`webcfg.lua` (web link) and the vendored cc-mek-scada UI framework |
+| [`webapp/`](webapp/) | Web control room: FastAPI + React in Docker, every PLC connects out to it |
+| [`web-hmi/`](web-hmi/) | The first, simpler browser HMI for the chem PLC (superseded by `webapp/`, still works) |
 | [`install.lua`](install.lua) | In-game installer/updater, driven by [`manifest.lua`](manifest.lua) |
 | [`tools/manifest.py`](tools/manifest.py) | Regenerates `manifest.lua`; bundles a role for copying into the world folder |
+| [`tools/ccsim/`](tools/ccsim/) | Runs the PLC programs outside Minecraft against a simulated plant (webapp testing) |
 | [`docs/`](docs/) | Control room layout plan |
 | [`extras/`](extras/) | Unrelated CC scripts (lectern-finding turtle) |
 | [`archive/`](archive/) | First single-file version of the chem PLC, kept for reference |
@@ -46,10 +49,12 @@ install                  -- lists the roles
 install chem-plc         -- installs that role to the computer's root
 ```
 
-Run `install <role>` again later to update. Config files (`config.lua`, and the settings blocks at
-the top of `tank-tx/startup.lua` and `celestial.lua`) are only written if they don't exist yet, so
-your settings survive updates. `--force` overwrites them too, and `--ref <branch|tag>` installs
-another version.
+Run `install <role>` again later to update. Config files (`config.lua`, and the settings block at
+the top of `tank-tx/startup.lua`) are only written if they don't exist yet, so your settings survive
+updates. `--force` overwrites them too, and `--ref <branch|tag>` installs another version. The
+installer pins the exact commit it installs, keeps the previous version of every changed file in
+`/.backup/`, and writes what it installed to `/.atm10-plc.db` (the webapp shows it). Computers
+connected to the webapp can also be updated from there.
 
 ### Option B: copy into the world folder (server access, no HTTP)
 

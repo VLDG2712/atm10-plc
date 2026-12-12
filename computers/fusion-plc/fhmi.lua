@@ -189,6 +189,10 @@ function fhmi.new(mon, cfg, F, info)
       info.reactor or "-", info.storage or "-", info.laser or "-", info.relay or "-", info.monitor or "-", W, H)
     L[#L + 1] = ("link ch %d: sent %d  rx %d   CHEM %s"):format(cfg.link.channel, info.link.sent, info.link.rx,
       F.chem and (F.chem_ok and "OK" or "LOST") or "never heard")
+    if info.web then
+      L[#L + 1] = ("%s  sent %d  cmds %d   web control %s"):format(info.web.status(), info.web.sent, info.web.cmds,
+        info.web.remote() and "ON" or "OFF (W key)")
+    end
     if cfg.celestial and cfg.celestial.enabled then
       local S, p = F.sun, F.sun.peer or {}
       L[#L + 1] = ("CELESTIAL %s  want %s id %s  ack %s  pulses %s  its time %s  %s"):format(S.peer_ok and "OK" or "LOST",

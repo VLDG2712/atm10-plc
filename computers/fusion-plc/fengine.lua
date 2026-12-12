@@ -247,6 +247,76 @@ function fengine.new(cfg)
     end
   end
 
+  ---------------------------------------------------------------- webapp
+  -- command from the webapp (weblink has already checked the remote-control switch); returns ok, message
+  function F.remote_command(cmd, a, user)
+    local src = user or "web"
+    if cmd == "start" then
+      if F.state ~= "OFF" then return false, "the reactor is " .. F.state end
+      if not F.ready then return false, "not ready: " .. tostring(F.ready_why) end
+      F.start(src); return true, "start requested"
+    elseif cmd == "stop" then
+      if F.state == "OFF" then return true, "the reactor is already off" end
+      F.stop(src); return true, "stop requested"
+    elseif cmd == "reset" then
+      if not F.fault then return true, "no active fault" end
+      if not F.estop_ok then return false, "E-stop is still active - release it first" end
+      F.reset(src); return true, "fault reset requested"
+    elseif cmd == "set_mode" then
+      if a.mode ~= "AUTO" and a.mode ~= "HAND" then return false, "mode must be AUTO or HAND" end
+      local old = F.mode
+      F.set_mode(a.mode, src)
+      return true, "rate control " .. old .. " -> " .. a.mode
+    elseif cmd == "set_hand_rate" then
+      local r = tonumber(a.rate)
+      if not r then return false, "rate must be a number" end
+      F.set_hand_rate(r, src)
+      return true, "HAND rate " .. F.hand_rate
+    end
+    return false, "unknown command"
+  end
+
+  -- state for the webapp (JSON)
+  local FUEL_NAMES = { D2 = "Deuterium", T2 = "Tritium" }
+  function F.export()
+    local R, fuel, log = F.R or {}, {}, {}
+    local metrics = { rate = F.rate, target = F.target, plasma = R.plasma, case = R.case, prod = R.prod,
+                      storage = F.storage, laser = F.laser, ignited = R.ignited and 1 or 0 }
+    for _, tag in ipairs({ cfg.fuel.D, cfg.fuel.T }) do
+      local t, img = F.tanks[tag], F.I.tank[tag] or {}
+      local status = (not t) and "NONE" or (img.stale and "LOST") or (img.ok and "OK" or "FAULT")
+      fuel[#fuel + 1] = { tag = tag, name = FUEL_NAMES[tag] or tag, status = status, level = t and t.level,
+                          amount = t and t.amount, cap = t and t.cap }
+      if status == "OK" then metrics["fuel." .. tag] = t.level end
+    end
+    for k = 1, math.min(30, #F.log) do log[k] = F.log[k] end
+    local c, sun = F.chem, nil
+    if cfg.celestial and cfg.celestial.enabled then
+      local S, p = F.sun, F.sun.peer or {}
+      sun = { want = S.want, warn = S.warn, tod = S.tod, peer = cfg.celestial.peer, peer_ok = S.peer_ok,
+              done = S.done, dusk = cfg.celestial.dusk, dawn = cfg.celestial.dawn, pulses = p.pulses }
+    end
+    return {
+      state = F.state, mode = F.mode, why = F.why, ready = F.ready, ready_why = F.ready_why,
+      fault = F.fault, fault_text = F.fault_text, estop_ok = F.estop_ok,
+      rate = F.rate, target = F.target, hand_rate = F.hand_rate, minr = F.minr, maxr = F.maxr, rate_max = cfg.rate.max,
+      reactor = { ok = R.ok == true, ignited = R.ignited == true, plasma = R.plasma, case = R.case,
+                  max_plasma = R.max_plasma, max_case = R.max_case, ign_temp = R.ign_temp, prod = R.prod,
+                  min_rate = R.min_rate },
+      storage = F.storage, laser = F.laser, laser_min = cfg.laser.min_charge, laser_relay = cfg.laser.relay ~= nil,
+      storage_band = { low = cfg.storage_band.low, high = cfg.storage_band.high },
+      fuel = fuel, fuel_start_min = cfg.fuel.start_min, fuel_low = cfg.fuel.low,
+      temp_unit = cfg.temp_unit or "K",
+      links = { CHEM = { ok = F.chem_ok == true, lost = c ~= nil and not F.chem_ok, fault = c and c.fault,
+                         fault_text = c and c.fault_text, fuel = c and c.fuel } },
+      sun = sun,
+      stats = { scan_ms = F.stats.scan_ms, scans = F.stats.scans, msgs = F.stats.msgs, starts = F.stats.starts,
+                uptime = os.clock() - F.stats.started },
+      log = log,
+      metrics = metrics,
+    }
+  end
+
   -- what the chemical PLC (and later the web page) gets every second
   function F.link_data()
     local R = F.R or {}

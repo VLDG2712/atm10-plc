@@ -2,6 +2,7 @@
 .env
 web-hmi/.env
 web-hmi/data/
+webapp/data/
 
 # output of `tools/manifest.py bundle`
 dist/
@@ -10,6 +11,14 @@ dist/
 __pycache__/
 *.pyc
 .venv/
+.pytest_cache/
+
+# tools/ccsim computers' files
+.ccsim/
+
+# webapp frontend
+node_modules/
+dist-demo/
 
 # local scratch / old bundles
 _to_delete/

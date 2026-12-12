@@ -173,8 +173,7 @@ function hmi.new(mon, cfg, E, info)
     L[#L + 1] = "unknown tags: " .. (#unk > 0 and table.concat(unk, " ") or "none") ..
                 "     monitor " .. info.monitor .. "  " .. W .. "x" .. H
     local web = info.web
-    L[#L + 1] = "web: " .. (web and (web.state .. "  sent " .. web.sent .. "  cmds " .. web.cmds ..
-                (web.err and ("  err: " .. web.err) or "")) or "disabled in config") ..
+    L[#L + 1] = (web and (web.status() .. "  sent " .. web.sent .. "  cmds " .. web.cmds) or "web: -") ..
                 "   remote control " .. (E.set.remote and "ON" or "OFF")
     local lk = info.link
     if lk then
@@ -280,9 +279,10 @@ function hmi.new(mon, cfg, E, info)
       local st = { hh = sp_hh.get_value() / 100, stale_s = sp_stale.get_value(), theme = new_theme, remote = new_remote,
                    low = {}, high = {} }
       for i in ipairs(cfg.producers) do st.low[i], st.high[i] = SP[i].low.get_value() / 100, SP[i].high.get_value() / 100 end
-      local ok, msg = E.apply_settings(st)
+      local ok, msg = E.apply_settings(st, "HMI")
       status.set_value((ok and "OK: " or "NOT APPLIED: ") .. msg)
       if ok then
+        info.set_rev = E.set_rev
         info.save_settings()
         if new_theme ~= theme_name then info.rebuild = true end
       end
@@ -325,6 +325,13 @@ function hmi.new(mon, cfg, E, info)
       set_if_changed("st" .. i, P[i].state, MACHINE_STATE[E.state[i]] or MACHINE_STATE.STOP)
       set_if_changed("md" .. i, P[i].mode, MODE_IDX[E.modes[i]] or 1)
       set_if_changed("why" .. i, P[i].why, tostring(E.why[i] or ""))
+    end
+
+    if info.set_rev == nil then info.set_rev = E.set_rev end
+    if info.set_rev ~= E.set_rev then
+      info.set_rev = E.set_rev
+      fill_from(E.set)
+      status.set_value("Settings changed (" .. tostring(E.set_by or "?") .. ") - showing the active values.")
     end
 
     if pane.get_value() == 2 then

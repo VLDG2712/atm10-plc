@@ -7,6 +7,7 @@ local hmi    = require("hmi")
 local core   = require("graphics.core")
 local tcd    = require("scada-common.tcd")
 local weblink = require("weblink")
+local webschema = require("webschema")
 local plclink = require("plclink")
 
 local MODES_FILE = "/plc_modes.db"
@@ -41,6 +42,8 @@ end
 -- outputs
 local info = { out_ok = {}, monitor = "-", rebuild = false, link = link }
 info.save_settings = function() E.save_settings(SETTINGS_FILE) end
+E.out_ok = info.out_ok
+E.on_settings = info.save_settings          -- settings changed from the web: save them like the HMI does
 local ALL_SIDES = { "top", "bottom", "left", "right", "front", "back" }
 
 local function set_sides(dev, side, on)
@@ -92,9 +95,23 @@ local function start_hmi()
   local ok, res, err = pcall(hmi.new, mon, cfg, E, info)
   if ok and res then ui = res else ui = nil; E.add_log("HMI error: " .. tostring(err or res)) end
 end
-local web = (cfg.web and cfg.web.enabled) and weblink.new(cfg, E) or nil
+-- web link (webapp): always created; it stays idle unless config.lua or `webcfg` enables it
+local web = weblink.new{
+  cfg = cfg.web, role = "chem-plc", name = "Chemical plant",
+  schema = function() return webschema(cfg) end,
+  export = E.export,
+  command = E.remote_command,
+  log = E.add_log,
+  -- the SETTINGS page's "Web remote" switch (and the W key) decides whether web commands are taken
+  remote_get = function() return E.set.remote end,
+  remote_set = function(on)
+    local st = {}
+    for k, v in pairs(E.set) do st[k] = v end
+    st.remote = on
+    if E.apply_settings(st, "W key") then E.save_settings(SETTINGS_FILE) end
+  end,
+}
 info.web = web
-if web and web.state == "unavailable" then E.add_log("web link: " .. web.err) end
 
 core.flasher.run()
 start_hmi()
@@ -102,10 +119,18 @@ start_hmi()
 -- local terminal: short status (the HMI is on the monitor)
 local function term_status()
   term.setBackgroundColor(colors.black); term.clear(); term.setCursorPos(1, 1)
+  if web.identifying(os.clock()) then
+    term.setBackgroundColor(colors.yellow); term.setTextColor(colors.black); term.clearLine()
+    print(" >>> IDENTIFY - this computer was picked in the webapp <<<")
+    term.setBackgroundColor(colors.black)
+  end
   term.setTextColor(colors.cyan); print("CHEM PLANT PLC   ch " .. cfg.channel .. "   Ctrl+T to stop")
   term.setTextColor(E.fault and colors.red or colors.lime); print(E.fault and ("FAULT: " .. E.fault_text) or "SYSTEM OK")
   term.setTextColor(colors.white)
   print(("monitor: %s   scan %.1f ms   msgs %d"):format(info.monitor, E.stats.scan_ms, E.stats.msgs))
+  term.setTextColor(web.mode == "online" and colors.lime or colors.lightGray)
+  print(web.status() .. "   [W] web control " .. (E.set.remote and "ON" or "OFF"))
+  term.setTextColor(colors.white)
   print("")
   for i, p in ipairs(cfg.producers) do
     print(("%-16s %-4s %-7s %s"):format(p.name, E.modes[i], E.state[i] or "-", E.why[i] or ""))
@@ -140,7 +165,7 @@ while running do
         E.fusion, E.fusion_ok = link.peer("FUSION", os.clock())
       end
       if E.modes_dirty then E.save_modes(MODES_FILE) end
-      if web and web.tick then web.tick(os.clock()) end
+      web.tick(os.clock())
       if ui then ui.update() end
       term_status()
       scan_timer = os.startTimer(cfg.scan)
@@ -148,7 +173,9 @@ while running do
       tcd.handle(a)                                           -- framework timers (flashing, buttons)
     end
   elseif ev:sub(1, 10) == "websocket_" then
-    if web and web.on_event then web.on_event(ev, a, b, c) end
+    web.on_event(ev, a, b, c)
+  elseif ev == "key" and a == keys.w then
+    web.toggle_remote()                                       -- local lockout for web commands
   elseif ev == "monitor_touch" then
     if ui then
       local m_e = core.events.new_mouse_event(ev, a, b, c)
@@ -158,11 +185,16 @@ while running do
   elseif ev == "peripheral" or ev == "peripheral_detach" or ev == "monitor_resize" then
     if peripheral.getType(a) == "monitor" or ev == "monitor_resize" or info.monitor == a then start_hmi() end
   end
+  if web.sys_req then running = false end                     -- reboot / update from the webapp
 end
 
 -- safe stop: all outputs off
-if web and web.close then web.close() end
 for i = 1, #cfg.producers do E.out[i] = false end
 write_outputs()
+if E.modes_dirty then E.save_modes(MODES_FILE) end
+if web.sys_req then
+  weblink.perform(web, shell)                                 -- installs (if asked) and reboots
+end
+web.close()
 term.setBackgroundColor(colors.black); term.setTextColor(colors.white); term.clear(); term.setCursorPos(1, 1)
 print("PLC stopped - all machine outputs OFF. Type 'startup' to restart.")

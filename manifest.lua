@@ -61,7 +61,9 @@ return {
         { src = "lib/cc-mek-scada/scada-common/types.lua", dst = "scada-common/types.lua" },
         { src = "lib/cc-mek-scada/scada-common/util.lua", dst = "scada-common/util.lua" },
         { src = "computers/chem-plc/startup.lua", dst = "startup.lua" },
-        { src = "computers/chem-plc/weblink.lua", dst = "weblink.lua" },
+        { src = "lib/webcfg.lua", dst = "webcfg.lua" },
+        { src = "lib/weblink.lua", dst = "weblink.lua" },
+        { src = "computers/chem-plc/webschema.lua", dst = "webschema.lua" },
       },
     },
     ["fusion-plc"] = {
@@ -123,6 +125,9 @@ return {
         { src = "lib/cc-mek-scada/scada-common/types.lua", dst = "scada-common/types.lua" },
         { src = "lib/cc-mek-scada/scada-common/util.lua", dst = "scada-common/util.lua" },
         { src = "computers/fusion-plc/startup.lua", dst = "startup.lua" },
+        { src = "lib/webcfg.lua", dst = "webcfg.lua" },
+        { src = "lib/weblink.lua", dst = "weblink.lua" },
+        { src = "computers/fusion-plc/webschema.lua", dst = "webschema.lua" },
       },
     },
     ["tank-tx"] = {
@@ -132,11 +137,14 @@ return {
       },
     },
     ["celestial"] = {
-      desc = "Night-skip station for the Celestial Manipulator (settings at the top of celestial.lua)",
+      desc = "Night-skip station for the Celestial Manipulator",
       files = {
-        { src = "computers/celestial/celestial.lua", dst = "celestial.lua", config = true },
+        { src = "computers/celestial/celestial.lua", dst = "celestial.lua" },
+        { src = "computers/celestial/config.lua", dst = "config.lua", config = true },
         { src = "lib/plclink.lua", dst = "plclink.lua" },
         { src = "computers/celestial/startup.lua", dst = "startup.lua" },
+        { src = "lib/webcfg.lua", dst = "webcfg.lua" },
+        { src = "lib/weblink.lua", dst = "weblink.lua" },
       },
     },
     ["lectern-turtle"] = {

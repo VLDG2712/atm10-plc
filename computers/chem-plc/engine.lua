@@ -162,50 +162,92 @@ function engine.new(cfg)
   end
 
   ---------------------------------------------------------------- web
-  -- command from the web HMI; returns ok, message
-  function E.remote_command(m)
-    if not E.set.remote then return false, "remote control is disabled on the PLC" end
-    local src = "web"
-    if m.cmd == "set_mode" then
-      local i, mode = tonumber(m.machine), m.mode
+  local function slug(x)
+    x = tostring(x):lower():gsub("[^%w]+", "_"):gsub("^_+", ""):gsub("_+$", "")
+    return x
+  end
+  local function pct(f) return math.floor(f * 100 + 0.5) end
+  local function copy_settings(st)
+    local c = { hh = st.hh, stale_s = st.stale_s, theme = st.theme, remote = st.remote, low = {}, high = {} }
+    for i = 1, #cfg.producers do c.low[i], c.high[i] = st.low[i], st.high[i] end
+    return c
+  end
+
+  -- command from the webapp (weblink has already checked the remote-control switch); returns ok, message
+  function E.remote_command(cmd, a, user)
+    local src = user or "web"
+    if cmd == "set_mode" then
+      local i, mode = tonumber(a.machine), a.mode
       if not (i and cfg.producers[i]) then return false, "unknown machine" end
       if mode ~= "AUTO" and mode ~= "OFF" and mode ~= "HAND" then return false, "unknown mode" end
       local old = E.modes[i]
       E.set_mode(i, mode, src)
       return true, cfg.producers[i].name .. ": " .. old .. " -> " .. mode
-    elseif m.cmd == "all_off" then
+    elseif cmd == "all_off" then
       E.all_off(src); return true, "all machines OFF"
-    elseif m.cmd == "reset" then
+    elseif cmd == "reset" then
       if not E.fault then return true, "no active fault" end
       if not E.estop_ok then return false, "E-stop is still active - release it first" end
-      E.reset(); E.add_log("reset requested (web)"); return true, "fault reset"
+      E.reset(); E.add_log("reset requested (" .. src .. ")"); return true, "fault reset"
+    elseif cmd == "set_limits" then
+      local i, lo, hi = tonumber(a.machine), tonumber(a.low), tonumber(a.high)
+      if not (i and cfg.producers[i]) then return false, "unknown machine" end
+      if not (lo and hi) then return false, "low and high are needed" end
+      local st = copy_settings(E.set)
+      st.low[i], st.high[i] = lo, hi
+      local ok, msg = E.apply_settings(st, src)
+      if not ok then return false, msg end
+      if E.on_settings then E.on_settings() end
+      return true, ("%s: start below %d%%, stop above %d%%"):format(cfg.producers[i].name, pct(lo), pct(hi))
+    elseif cmd == "set_tuning" then
+      local st = copy_settings(E.set)
+      if a.hh ~= nil then st.hh = tonumber(a.hh) or -1 end
+      if a.stale_s ~= nil then st.stale_s = tonumber(a.stale_s) or -1 end
+      local ok, msg = E.apply_settings(st, src)
+      if not ok then return false, msg end
+      if E.on_settings then E.on_settings() end
+      return true, ("HAND overflow stop %d%%, signal timeout %d s"):format(pct(st.hh), math.floor(st.stale_s + 0.5))
     end
     return false, "unknown command"
   end
 
-  -- state for the web HMI (JSON)
+  -- state for the webapp (JSON). Superset of protocol v1, so the old web-hmi server keeps working.
   function E.export()
-    local tanks, machines, log = {}, {}, {}
+    local tanks, machines, log, metrics = {}, {}, {}, {}
     for _, t in ipairs(cfg.tanks) do
       local r, img = E.tanks[t.tag], E.I.tank[t.tag]
       local status = (not r) and "NONE" or (img and img.stale) and "LOST" or (r.tx_ok and "OK" or "FAULT")
       tanks[#tanks + 1] = { tag = t.tag, name = t.name, status = status, level = r and r.level, amount = r and r.amount,
                             cap = r and r.cap, chem = r and r.chem, age = img and img.age }
+      if status == "OK" and type(r.level) == "number" then metrics["tank." .. t.tag] = r.level end
     end
     for i, p in ipairs(cfg.producers) do
+      local tags, needs = {}, {}
+      for k, tag in ipairs(p.tags) do tags[k] = tag end
+      for tag, min in pairs(p.needs) do needs[#needs + 1] = { tag = tag, min = min } end
       machines[#machines + 1] = { name = p.name, mode = E.modes[i], state = E.state[i] or "STOP", why = E.why[i],
-                                  out = E.out[i] == true, low = E.set.low[i], high = E.set.high[i], tags = p.tags }
+                                  out = E.out[i] == true, low = E.set.low[i], high = E.set.high[i], tags = tags,
+                                  needs = needs, out_ok = not (E.out_ok and E.out_ok[i] == false) }
+      metrics["run." .. slug(p.name)] = E.out[i] and 1 or 0
     end
     for k = 1, math.min(30, #E.log) do log[k] = E.log[k] end
-    return { type = "state", v = 1, tanks = tanks, machines = machines, log = log,
+    metrics["plc.scan_ms"] = E.stats.scan_ms
+    local links
+    if cfg.link and cfg.link.enabled then
+      local f = E.fusion
+      links = { FUSION = { ok = E.fusion_ok == true, lost = f ~= nil and not E.fusion_ok,
+                           state = f and f.state, rate = f and f.rate, fault = f and f.fault } }
+    end
+    return { type = "state", v = 1, tanks = tanks, machines = machines, log = log, links = links, metrics = metrics,
              plc = { fault = E.fault, fault_text = E.fault_text, estop_ok = E.estop_ok, remote = E.set.remote,
-                     scan_ms = E.stats.scan_ms, scan_max = E.stats.scan_max, msgs = E.stats.msgs,
+                     scan_ms = E.stats.scan_ms, scan_max = E.stats.scan_max, msgs = E.stats.msgs, bad = E.stats.bad,
                      uptime = os.clock() - E.stats.started, channel = cfg.channel, hh = E.set.hh, stale_s = E.set.stale_s } }
   end
 
   ---------------------------------------------------------------- settings
   -- validate + apply a settings table (fractions 0..1); returns true or false, message
-  function E.apply_settings(st)
+  E.set_rev, E.set_by = 0, nil
+  function E.apply_settings(st, src)
     for i, p in ipairs(cfg.producers) do
       local lo, hi = st.low[i], st.high[i]
       if not (lo and hi) or lo < 0.01 or hi > 0.99 or hi - lo < 0.05 then
@@ -220,7 +262,9 @@ function engine.new(cfg)
       if st.low[i] ~= E.set.low[i] or st.high[i] ~= E.set.high[i] then changed[#changed + 1] = p.name end
     end
     E.set = st
-    E.add_log("settings applied" .. (#changed > 0 and (": " .. table.concat(changed, ", ")) or ""))
+    E.set_rev, E.set_by = E.set_rev + 1, src
+    E.add_log("settings applied" .. (#changed > 0 and (": " .. table.concat(changed, ", ")) or "") ..
+              (src and (" (" .. src .. ")") or ""))
     return true, "applied and saved"
   end
 
