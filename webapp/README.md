@@ -6,7 +6,11 @@ users with roles, and an audit trail of everything done from the web. New in-gam
 join and you approve them on the Devices page; any computer that describes itself (see
 [PROTOCOL.md](PROTOCOL.md)) gets a page without touching the webapp.
 
-<!-- screenshots: add your own here -->
+<p align="center">
+  <img src="screenshots/main-page-pc.png" alt="Plant overview on a PC" width="68%">
+  &nbsp;
+  <img src="screenshots/main-page-phone.gif" alt="The app on a phone" width="24%">
+</p>
 
 ```
  in-game computers                          your server (Docker)                      you
