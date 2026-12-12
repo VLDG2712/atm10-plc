@@ -10,6 +10,9 @@
 --
 -- Config files (config.lua etc., marked in manifest.lua) are only written when they don't exist
 -- yet, so running `install <role>` again updates the code and keeps your settings.
+-- The ref is resolved to its commit first (GitHub API), so every file comes from the same commit even
+-- right after a push. A file that changes is kept in /.backup/ first (only the previous version).
+-- /.atm10-plc.db records role, ref and commit; the webapp shows it and can start an update remotely.
 -- Needs the HTTP API (on by default in CC:Tweaked); raw.githubusercontent.com is a public host,
 -- so the default `$private` deny rule doesn't block it.
 
@@ -37,7 +40,19 @@ if not http then
   error("HTTP API is disabled (http.enabled in computercraft-server.toml)", 0)
 end
 
-local base = ("https://raw.githubusercontent.com/%s/%s/"):format(REPO, ref)
+-- pin the ref to a commit (falls back to the ref itself if the API is unreachable or rate-limited)
+local sha = nil
+do
+  local ok, res = pcall(http.get, ("https://api.github.com/repos/%s/commits/%s"):format(REPO, ref),
+    { Accept = "application/vnd.github.sha" })
+  if ok and res then
+    local body = res.readAll() or ""
+    res.close()
+    if body:match("^%x+$") and #body == 40 then sha = body end
+  end
+end
+
+local base = ("https://raw.githubusercontent.com/%s/%s/"):format(REPO, sha or ref)
 
 local function fetch(path)
   local res, err = http.get(base .. path, nil, true)
@@ -74,8 +89,9 @@ end
 local def = manifest.roles[role]
 if not def then error("unknown role '" .. role .. "' (run 'install' to list them)", 0) end
 
-colour(colours.yellow); print(("Installing %s from %s@%s"):format(role, REPO, ref))
-local written, kept = 0, 0
+colour(colours.yellow)
+print(("Installing %s from %s@%s%s"):format(role, REPO, ref, sha and (" (" .. sha:sub(1, 7) .. ")") or ""))
+local written, kept, backed = 0, 0, 0
 local fresh_cfg = {}   -- config files written this run: the user should edit them
 for _, f in ipairs(def.files) do
   local dst = "/" .. f.dst
@@ -86,6 +102,18 @@ for _, f in ipairs(def.files) do
     local data = fetch(f.src)
     local dir = fs.getDir(dst)
     if dir ~= "" and not fs.exists(dir) then fs.makeDir(dir) end
+    if fs.exists(dst) and not fs.isDir(dst) then          -- keep the previous version if it changes
+      local old = fs.open(dst, "rb")
+      local prev = old and old.readAll() or nil
+      if old then old.close() end
+      if prev and prev ~= data then
+        local bak = "/.backup/" .. f.dst
+        local bdir = fs.getDir(bak)
+        if not fs.exists(bdir) then fs.makeDir(bdir) end
+        local b = fs.open(bak, "wb")
+        if b then b.write(prev); b.close(); backed = backed + 1 end
+      end
+    end
     local h = fs.open(dst, "wb")
     if not h then error("can't write " .. dst, 0) end
     h.write(data)
@@ -96,8 +124,15 @@ for _, f in ipairs(def.files) do
   end
 end
 
+local stamp = fs.open("/.atm10-plc.db", "w")
+if stamp then
+  stamp.write(textutils.serialize({ role = role, ref = ref, sha = sha, installed = os.epoch("utc") }))
+  stamp.close()
+end
+
 colour(colours.lime)
-print(("Done: %d written, %d config kept."):format(written, kept))
+print(("Done: %d written, %d config kept%s."):format(written, kept,
+  backed > 0 and (", previous version of " .. backed .. " in /.backup") or ""))
 colour(colours.white)
 if #fresh_cfg > 0 then
   print("Edit " .. table.concat(fresh_cfg, ", ") .. ", then reboot.")

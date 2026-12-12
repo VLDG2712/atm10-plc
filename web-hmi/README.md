@@ -1,5 +1,9 @@
 # Web HMI (remote view + control)
 
+> Superseded by the [webapp](../webapp/README.md) (all PLCs, adoption, alarms, history, users).
+> This one keeps working, also with updated PLCs; see
+> [Moving from web-hmi](../webapp/README.md#moving-from-web-hmi).
+
 Browser version of the in-game HMI. The PLC computer in Minecraft opens an
 **outbound** websocket to this server and pushes its state every second; your
 browser connects to the same server. Commands you click (AUTO/OFF/HAND, RESET,

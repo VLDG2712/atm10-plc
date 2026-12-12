@@ -1,0 +1,11 @@
+services:
+  atm10-plc:
+    build: .
+    image: atm10-plc-webapp
+    container_name: atm10-plc
+    restart: unless-stopped
+    ports:
+      - "8080:8080"      # "127.0.0.1:8080:8080" when the reverse proxy runs on the same host
+    env_file: .env
+    volumes:
+      - ./data:/data     # database: users, devices, history, audit (back this up)

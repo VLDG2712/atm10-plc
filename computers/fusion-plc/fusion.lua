@@ -5,6 +5,8 @@ local cfg     = require("config")
 local fengine = require("fengine")
 local fhmi    = require("fhmi")
 local plclink = require("plclink")
+local weblink = require("weblink")
+local webschema = require("webschema")
 local core    = require("graphics.core")
 local tcd     = require("scada-common.tcd")
 
@@ -19,8 +21,17 @@ F.load(STATE_FILE)
 F.add_log("FUSION PLC started")
 local link = plclink.new(cfg.link, cfg.name or "FUSION", F.add_log)
 
+-- web link (webapp): always created; it stays idle unless config.lua or `webcfg` enables it
+local web = weblink.new{
+  cfg = cfg.web, role = "fusion-plc", name = "Fusion reactor",
+  schema = function() return webschema(cfg) end,
+  export = F.export,
+  command = F.remote_command,
+  log = F.add_log,
+}
+
 -- peripherals (re-found when something is attached/detached)
-local info = { link = link }
+local info = { link = link, web = web }
 local dev = {}
 local function find(name, ptype)
   if name == false then return nil end
@@ -91,12 +102,19 @@ start_hmi()
 
 local function term_status()
   term.setBackgroundColor(colors.black); term.clear(); term.setCursorPos(1, 1)
+  if web.identifying(os.clock()) then
+    term.setBackgroundColor(colors.yellow); term.setTextColor(colors.black); term.clearLine()
+    print(" >>> IDENTIFY - this computer was picked in the webapp <<<")
+    term.setBackgroundColor(colors.black)
+  end
   term.setTextColor(colors.cyan); print("FUSION PLC   Ctrl+T to stop (reactor keeps its last rate)")
   term.setTextColor(F.fault and colors.red or colors.lime); print(F.state .. (F.fault and ("  " .. F.fault_text) or ""))
   term.setTextColor(colors.white)
   print(("rate %d -> %d   %s"):format(F.rate or 0, F.target or 0, F.why or ""))
   print(("reactor %s  storage %s  CHEM link %s"):format(info.reactor or "MISSING", info.storage or "-",
     F.chem_ok and "OK" or "LOST"))
+  term.setTextColor(web.mode == "online" and colors.lime or colors.lightGray)
+  print(web.status() .. "   [W] web control " .. (web.remote() and "ON" or "OFF"))
   print("")
   term.setTextColor(colors.lightGray)
   for k = 1, 6 do if F.log[k] then print(F.log[k]) end end
@@ -150,6 +168,7 @@ while running do
       if F.cmd_rate ~= nil then OUT.rate = F.cmd_rate end
       OUT.laser = F.laser_fire
       link.tick(now, modem, F.link_data())
+      web.tick(now)
       if F.dirty then F.save(STATE_FILE) end
       if ui then ui.update() end
       term_status()
@@ -157,6 +176,10 @@ while running do
     else
       tcd.handle(a)
     end
+  elseif ev:sub(1, 10) == "websocket_" then
+    web.on_event(ev, a, b, c)
+  elseif ev == "key" and a == keys.w then
+    web.toggle_remote()                                   -- local lockout for web commands
   elseif ev == "monitor_touch" then
     if ui then
       local m_e = core.events.new_mouse_event(ev, a, b, c)
@@ -166,6 +189,7 @@ while running do
     find_devices()
     if peripheral.getType(a) == "monitor" or ev == "monitor_resize" or info.monitor == a then start_hmi() end
   end
+  if web.sys_req then running = false end                 -- reboot / update from the webapp
 end
 
 end   -- main_loop
@@ -174,5 +198,8 @@ parallel.waitForAny(main_loop, io_loop)
 
 -- Ctrl+T: stop firing the laser; the reactor keeps its current injection rate (it is not unsafe)
 set_laser(false)
+if F.dirty then F.save(STATE_FILE) end
+if web.sys_req then weblink.perform(web, shell) end      -- installs (if asked) and reboots
+web.close()
 term.setBackgroundColor(colors.black); term.setTextColor(colors.white); term.clear(); term.setCursorPos(1, 1)
 print("FUSION PLC stopped - laser relay OFF, reactor keeps its last injection rate. Type 'startup' to restart.")

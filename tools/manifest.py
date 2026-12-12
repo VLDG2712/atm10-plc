@@ -25,6 +25,7 @@ ROLES: dict[str, tuple[str, list[tuple[str, str]], set[str]]] = {
     "chem-plc": (
         "Chemical plant PLC + HMI",
         [("computers/chem-plc", ""), ("lib/plclink.lua", "plclink.lua"),
+         ("lib/weblink.lua", "weblink.lua"), ("lib/webcfg.lua", "webcfg.lua"),
          ("lib/cc-mek-scada/graphics", "graphics"),
          ("lib/cc-mek-scada/scada-common", "scada-common")],
         {"config.lua"},
@@ -32,6 +33,7 @@ ROLES: dict[str, tuple[str, list[tuple[str, str]], set[str]]] = {
     "fusion-plc": (
         "Fusion reactor PLC + HMI",
         [("computers/fusion-plc", ""), ("lib/plclink.lua", "plclink.lua"),
+         ("lib/weblink.lua", "weblink.lua"), ("lib/webcfg.lua", "webcfg.lua"),
          ("lib/cc-mek-scada/graphics", "graphics"),
          ("lib/cc-mek-scada/scada-common", "scada-common")],
         {"config.lua"},
@@ -42,9 +44,10 @@ ROLES: dict[str, tuple[str, list[tuple[str, str]], set[str]]] = {
         {"startup.lua"},
     ),
     "celestial": (
-        "Night-skip station for the Celestial Manipulator (settings at the top of celestial.lua)",
-        [("computers/celestial", ""), ("lib/plclink.lua", "plclink.lua")],
-        {"celestial.lua"},
+        "Night-skip station for the Celestial Manipulator",
+        [("computers/celestial", ""), ("lib/plclink.lua", "plclink.lua"),
+         ("lib/weblink.lua", "weblink.lua"), ("lib/webcfg.lua", "webcfg.lua")],
+        {"config.lua"},
     ),
     "lectern-turtle": (
         "Turtle that searches for a lectern (not part of the plant)",

@@ -82,3 +82,10 @@ The chemical PLC got:
 - A **FUSION** LED on the overview and a link line on the DEBUG page.
 
 Both PLCs must use the same `link.channel` (4201).
+
+## Webapp
+
+Run `webcfg <url> <join key>` on the computer (or set `web = {...}` in `config.lua`) and approve it
+in the [webapp](../../webapp/README.md). From the web you get the start sequence, START/STOP, RESET,
+AUTO/HAND and the HAND rate, temperatures, fuel, power and the night-skip link, with the same
+interlocks as the HMI. **W** on the computer turns web commands off (view only) and back on.

@@ -11,14 +11,17 @@ return {
   monitor    = nil,      -- monitor peripheral name, nil = first monitor found
   theme      = "smooth_stone", -- "smooth_stone" or "deepslate": match your cc-mek-scada coordinator
 
-  -- web HMI link (see web-hmi/README.md). Needs http + websockets allowed in computercraft-server.toml
+  -- web link to the webapp (webapp/README.md) or the classic web-hmi. Needs http + websockets allowed
+  -- in computercraft-server.toml. Instead of editing this, you can also run: webcfg <url> <key>
   web = {
-    enabled        = false,                              -- set true once the web-hmi server runs
+    enabled        = false,                              -- set true once the server runs
     url            = "wss://hmi.example.com/ws/plc",      -- your server; ws://IP:8080/ws/plc also works
-    token          = "CHANGE_ME",  -- same value as PLC_TOKEN in web-hmi/.env (openssl rand -hex 32)
-    remote_control = true,     -- default for the SETTINGS switch; web can only view when false
+    token          = "CHANGE_ME",  -- webapp: the join key (atj_...) or a device token (atd_...);
+                                   -- classic web-hmi: PLC_TOKEN from web-hmi/.env
+    remote_control = true,     -- default for the SETTINGS switch (and the W key); false = web can only view
     period         = 1,        -- seconds between state updates
     retry_s        = 10,       -- reconnect interval
+    update_refs    = { "main" },  -- branches/tags the webapp may install from (remote update)
   },
 
   -- PLC <-> PLC link (PROFINET-style cyclic status exchange with the fusion PLC over ender modem)
