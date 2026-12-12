@@ -147,11 +147,5 @@ return {
         { src = "lib/weblink.lua", dst = "weblink.lua" },
       },
     },
-    ["lectern-turtle"] = {
-      desc = "Turtle that searches for a lectern (not part of the plant)",
-      files = {
-        { src = "extras/lectern-turtle/lectern.lua", dst = "lectern.lua" },
-      },
-    },
   },
 }

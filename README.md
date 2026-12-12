@@ -33,13 +33,11 @@ with notifications, history, users and roles, and new computers join with a key 
 | [`tools/manifest.py`](tools/manifest.py) | Regenerates `manifest.lua`; bundles a role for copying into the world folder |
 | [`tools/ccsim/`](tools/ccsim/) | Runs the PLC programs outside Minecraft against a simulated plant (webapp testing) |
 | [`docs/`](docs/) | Control room layout plan |
-| [`extras/`](extras/) | Unrelated CC scripts (lectern-finding turtle) |
 | [`archive/`](archive/) | First single-file version of the chem PLC, kept for reference |
 
 ## Installing on a computer
 
-Each in-game computer runs one **role**: `chem-plc`, `fusion-plc`, `tank-tx`, `celestial` or
-`lectern-turtle`.
+Each in-game computer runs one **role**: `chem-plc`, `fusion-plc`, `tank-tx` or `celestial`.
 
 ### Option A: in-game installer (needs the HTTP API, on by default)
 

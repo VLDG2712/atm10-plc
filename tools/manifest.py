@@ -49,11 +49,6 @@ ROLES: dict[str, tuple[str, list[tuple[str, str]], set[str]]] = {
          ("lib/weblink.lua", "weblink.lua"), ("lib/webcfg.lua", "webcfg.lua")],
         {"config.lua"},
     ),
-    "lectern-turtle": (
-        "Turtle that searches for a lectern (not part of the plant)",
-        [("extras/lectern-turtle", "")],
-        set(),
-    ),
 }
 
 SKIP_NAMES = {"README.md"}
