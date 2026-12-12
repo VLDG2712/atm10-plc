@@ -58,39 +58,125 @@ The old [`web-hmi/`](../web-hmi/README.md) still works; this replaces it (see
 - Logins: scrypt password hashes, server-side sessions, lockout after repeated failures, same-origin
   checks on every change and on the live socket, strict Content-Security-Policy.
 
-## 1. Run the server (Docker)
+## 1. Install
 
-On any homelab box (LXC, VM, Pi 4/5) with Docker:
+Pick one. All of them run the same app; the database and settings stay put when you update.
+
+| Method | For | Update |
+|---|---|---|
+| [Proxmox LXC](#proxmox-lxc-one-command) | Proxmox VE: one command makes a small Debian container with everything in it | `pct exec <id> -- atm10-plc-webapp` |
+| [Docker Compose](#docker-compose) | Any machine with Docker (also a Pi 4/5, Unraid, TrueNAS, Windows/macOS with Docker Desktop) | `git pull && docker compose up -d --build` |
+| [Docker image](#prebuilt-docker-image) | Same, without building: pull the published image | `docker compose pull && docker compose up -d` |
+| [Debian/Ubuntu script](#debianubuntu-bare-metal-vm-or-lxc) | A VM, an existing LXC or bare metal, as a systemd service | `sudo atm10-plc-webapp` |
+| [Manual](#manual-any-linux) | Other distros, or to see every step | `git pull`, rebuild, restart |
+
+Needs: about 100 MB RAM while running (1 GB while building the web UI), 1 GB disk plus history
+(it is thinned out over time, so it levels off at some tens of MB per PLC), amd64 or arm64.
+
+The first start creates the admin account. Set `ADMIN_PASSWORD` beforehand or let it print a random
+one in the log; log in and change it under **Settings → Account**. Then set up the proxy (step 2).
+
+### Proxmox LXC (one command)
+
+In the Proxmox host's shell:
 
 ```bash
-cd webapp
-cp .env.example .env
-nano .env                                  # FORWARDED_ALLOW_IPS, PUBLIC_URL, ADMIN_PASSWORD
+bash -c "$(curl -fsSL https://raw.githubusercontent.com/VLDG2712/atm10-plc/main/webapp/deploy/proxmox-lxc.sh)"
+```
+
+It creates an unprivileged Debian 13 container (1 core, 1 GB RAM, 6 GB disk, DHCP on `vmbr0`,
+starts on boot), installs the webapp in it with the Debian/Ubuntu script below and prints the
+address and the admin password. Change the defaults with variables in front:
+
+```bash
+CTID=150 IP=192.168.1.50/24 GW=192.168.1.1 STORAGE=local-zfs RAM=1536 \
+  bash -c "$(curl -fsSL https://raw.githubusercontent.com/VLDG2712/atm10-plc/main/webapp/deploy/proxmox-lxc.sh)"
+```
+
+`CTID`, `CT_NAME`, `STORAGE`, `TSTORAGE` (template storage), `BRIDGE`, `IP`, `GW`, `CORES`, `RAM`,
+`SWAP`, `DISK`, `REF` (branch or tag). Settings are in `/etc/atm10-plc/webapp.env` inside the
+container (`pct enter <id>`).
+
+### Docker Compose
+
+```bash
+git clone https://github.com/VLDG2712/atm10-plc && cd atm10-plc/webapp
+cp .env.example .env && nano .env              # ADMIN_PASSWORD now; proxy settings later
 mkdir -p data && sudo chown 10001:10001 data   # the container runs as uid 10001
-docker compose up -d --build               # first build takes a few minutes (it builds the UI too)
-curl http://localhost:8080/healthz         # {"ok":true,"version":"2.0.0","devices_online":0}
+docker compose up -d --build                   # the first build takes a few minutes
+docker compose logs                            # admin password, if you left it empty
+curl http://localhost:8080/healthz             # {"ok":true,"version":"2.0.0","devices_online":0}
 ```
 
-Leave `ADMIN_PASSWORD` empty and the first start prints a random one: `docker compose logs`. Log in
-and change it under **Settings → Account**.
+Back up `data/` (one SQLite file plus its WAL). On Windows/macOS use Docker Desktop and skip the
+`chown`.
 
-Port 8080 should only be reachable by the reverse proxy: with the proxy on the same host use
-`"127.0.0.1:8080:8080"` in `docker-compose.yml`, otherwise firewall it to the proxy's address.
-`FORWARDED_ALLOW_IPS` must be the proxy's IP: only it may say which client address and scheme a
-request came from (login lockout is per client address).
+### Prebuilt Docker image
 
-Update: `git pull && docker compose up -d --build`. The database migrates itself.
-Back up `data/` (one SQLite file plus its WAL).
+The repository's GitHub Action publishes `ghcr.io/vldg2712/atm10-plc-webapp` for amd64 and arm64
+(`:latest` from main, `:X.Y.Z` from tags `webapp-vX.Y.Z`). No clone or build needed, only a folder:
 
-Without Docker: Python 3.12+, Node 22+:
+```yaml
+# docker-compose.yml
+services:
+  atm10-plc:
+    image: ghcr.io/vldg2712/atm10-plc-webapp:latest
+    container_name: atm10-plc
+    restart: unless-stopped
+    ports: ["8080:8080"]
+    env_file: .env          # copy .env.example from this folder
+    volumes: ["./data:/data"]
+```
+
+Or with plain Docker (Podman works the same):
 
 ```bash
-cd webapp/frontend && npm ci && npm run build
-cd ../backend && python3 -m venv .venv && . .venv/bin/activate && pip install -r requirements.txt
-DATA_DIR=../data uvicorn app.main:create_app --factory --host 0.0.0.0 --port 8080 --proxy-headers
+docker run -d --name atm10-plc --restart unless-stopped -p 8080:8080 \
+  -e ADMIN_PASSWORD='something long' -v "$PWD/data:/data" ghcr.io/vldg2712/atm10-plc-webapp:latest
 ```
 
-Run **one** process (no `--workers`): live state is kept in memory.
+### Debian/Ubuntu (bare metal, VM or LXC)
+
+Debian 13 or Ubuntu 24.04 and newer (needs Python 3.12+):
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/VLDG2712/atm10-plc/main/webapp/deploy/install.sh | sudo bash
+```
+
+It installs to `/opt/atm10-plc` with its own Python environment, builds the web UI (it downloads
+Node.js 22 just for that if the system's is older), and runs it as the `atm10-plc-webapp` systemd
+service under its own user, sandboxed. Settings: `/etc/atm10-plc/webapp.env` (then
+`systemctl restart atm10-plc-webapp`). Data: `/var/lib/atm10-plc`. Logs:
+`journalctl -u atm10-plc-webapp -f`.
+
+`--port 8090`, `--ref <branch|tag>` and `--src <checkout>` (install from a local copy) change the
+defaults. Later: `sudo atm10-plc-webapp` updates, `--uninstall` removes the app but keeps data and
+settings, `--purge` removes everything.
+
+### Manual (any Linux)
+
+Python 3.12+ and Node.js 20.19+ (only for the build):
+
+```bash
+git clone https://github.com/VLDG2712/atm10-plc && cd atm10-plc/webapp
+(cd frontend && npm ci && npm run build)
+python3 -m venv .venv && .venv/bin/pip install -r backend/requirements.txt
+cp .env.example .env && set -a && . ./.env && set +a
+cd backend && DATA_DIR=../data ../.venv/bin/uvicorn app.main:create_app --factory \
+  --host 0.0.0.0 --port 8080 --proxy-headers
+```
+
+Run **one** process (no `--workers`): live state is kept in memory. Wrap it in your init system of
+choice; `deploy/install.sh` shows a hardened systemd unit.
+
+### Whichever you picked
+
+- Port 8080 should only be reachable by the reverse proxy: firewall it to the proxy's address (or
+  publish it as `127.0.0.1:8080:8080` when the proxy runs on the same Docker host).
+- Once the proxy works, set `FORWARDED_ALLOW_IPS` to the proxy's IP (only it may say which client
+  address and scheme a request came from; login lockout is per client address) and `PUBLIC_URL` to
+  the https address. Leave `PUBLIC_URL` empty while you test over plain `http://<ip>:8080`.
+- Updates migrate the database by themselves.
 
 ## 2. Reverse proxy (Nginx Proxy Manager)
 
@@ -246,7 +332,9 @@ without a server.
 | `frontend/src/` | React app: `features/` per page, `ui/` components, `lib/` data and live socket |
 | `frontend/src/demo/` | Server and plant simulation for the demo build only |
 | `PROTOCOL.md` | Messages between computers, server and browser |
-| `Dockerfile`, `docker-compose.yml`, `.env.example` | Deployment |
+| `Dockerfile`, `docker-compose.yml`, `.env.example` | Docker deployment and all settings |
+| `deploy/install.sh`, `deploy/proxmox-lxc.sh` | systemd install for Debian/Ubuntu, and the Proxmox LXC creator |
+| `../.github/workflows/webapp.yml` | CI: tests, then the multi-arch image on ghcr.io |
 
 ## Caveats
 

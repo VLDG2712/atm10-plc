@@ -27,7 +27,7 @@ with notifications, history, users and roles, and new computers join with a key 
 | [`computers/tank-tx/`](computers/tank-tx/) | Level transmitter for one Dynamic Tank (one computer per tank) |
 | [`computers/celestial/`](computers/celestial/) | Night-skip station: pulses a Draconic Celestial Manipulator on request |
 | [`lib/`](lib/) | Shared code: `plclink.lua` (PLC-to-PLC link), `weblink.lua`/`webcfg.lua` (web link) and the vendored cc-mek-scada UI framework |
-| [`webapp/`](webapp/) | Web control room: FastAPI + React in Docker, every PLC connects out to it |
+| [`webapp/`](webapp/) | Web control room (FastAPI + React): every PLC connects out to it. Installs as a Proxmox LXC, with Docker or as a systemd service, see [install](webapp/README.md#1-install) |
 | [`web-hmi/`](web-hmi/) | The first, simpler browser HMI for the chem PLC (superseded by `webapp/`, still works) |
 | [`install.lua`](install.lua) | In-game installer/updater, driven by [`manifest.lua`](manifest.lua) |
 | [`tools/manifest.py`](tools/manifest.py) | Regenerates `manifest.lua`; bundles a role for copying into the world folder |
