@@ -51,11 +51,16 @@ export function Vessel({ level, color, ok = true, marks = [], w = 56, h = 104, c
   const lv = isNum(level) ? Math.max(0, Math.min(1, level)) : 0;
   const surface = pad + ih * (1 - lv);
   const rx = Math.min(12, w * 0.22);
+  // The surface is a sine with a 40-unit period that slides 40 units left per loop (.liquid-wave), so the
+  // loop is seamless. It spans whole periods from one period left of the tank to well past its right
+  // edge: at every moment of the slide it covers the tank's full width.
   const wave = useMemo(() => {
-    const W = iw + 80;
-    let d = `M ${pad - 40} 4`;
-    for (let x = 0; x <= W; x += 10) d += ` L ${pad - 40 + x} ${4 + Math.sin((x / 40) * Math.PI * 2) * 2.2}`;
-    return d + ` L ${pad - 40 + W} ${ih + 20} L ${pad - 40} ${ih + 20} Z`;
+    const P = 40;
+    const x0 = pad - P;
+    const W = P * (Math.ceil(iw / P) + 3);
+    let d = `M ${x0} 4`;
+    for (let x = 2; x <= W; x += 2) d += ` L ${x0 + x} ${(4 + Math.sin((x / P) * Math.PI * 2) * 2.2).toFixed(2)}`;
+    return d + ` L ${x0 + W} ${ih + 20} L ${x0} ${ih + 20} Z`;
   }, [iw, ih]);
   const fill = ok ? color : `color-mix(in oklab, ${color}, var(--ink-3) 70%)`;
   return (
