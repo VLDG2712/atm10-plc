@@ -9,6 +9,9 @@
 #
 # Options (or the same names as environment variables): --ref <branch|tag>, --port <n>, --src <checkout>
 set -euo pipefail
+# a fresh container may not have the locale the caller's session asks for (apt/perl warnings)
+export LANG=C.UTF-8 LC_ALL=C.UTF-8
+unset LANGUAGE
 
 REPO_URL=${REPO_URL:-https://github.com/VLDG2712/atm10-plc}
 REF=${REF:-main}

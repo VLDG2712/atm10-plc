@@ -79,7 +79,7 @@ done
 pct exec "$CTID" -- getent hosts raw.githubusercontent.com >/dev/null 2>&1 || die "container $CTID has no network/DNS"
 
 say "installing the webapp inside the container"
-pct exec "$CTID" -- bash -c "apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq curl ca-certificates >/dev/null"
-pct exec "$CTID" -- bash -c "curl -fsSL '$RAW' | REF='$REF' bash"
+pct exec "$CTID" -- env LANG=C.UTF-8 LC_ALL=C.UTF-8 bash -c "apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq curl ca-certificates >/dev/null"
+pct exec "$CTID" -- env LANG=C.UTF-8 LC_ALL=C.UTF-8 bash -c "curl -fsSL '$RAW' | REF='$REF' bash"
 
 say "done. Container $CTID; update with: pct exec $CTID -- atm10-plc-webapp"
